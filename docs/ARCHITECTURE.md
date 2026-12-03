@@ -32,7 +32,7 @@ Stonkwell runs managed stock token / USDC liquidity on Uniswap v4 on Elysium, co
 
 **Fees:** Uniswap v4 fees are collected at `harvest` (also triggered by every deposit, exit and rebalance). 30% goes to `FeeRouter`, then to `DrawdownRetire`, which swaps to $WELL through the swap adapter and burns it. 70% stays in the Well and raises the share value.
 
-**$WELL route:** $WELL's trading pool is chosen at launch (paired with USDC or native HYPE, described under `wellPool` in `config/elysium.json`) and registered on the swap adapter with `scripts/register-well-pool.js`. Until then, drawdowns revert and fees accumulate in DrawdownRetire.
+**$WELL route:** $WELL launches on Montra: a Uniswap v4 dynamic-fee pool paired with native HYPE behind Montra's LaunchHook (`wellPool` in `config/elysium.json`). The deploy allows that hook and registers the hookless HYPE/USDC pool, so fees route USDC → HYPE → $WELL; the $WELL pool itself is registered with `scripts/register-well-pool.js` once $WELL exists. Until then, drawdowns revert and fees accumulate in DrawdownRetire.
 
 ## Governance matrix
 

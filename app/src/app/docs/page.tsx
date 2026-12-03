@@ -41,8 +41,8 @@ export default function DocsPage() {
             collateral values are all computed on-chain from oracle prices.
           </p>
           <p>
-            <strong>Status:</strong> Stonkwell is launching on Elysium. Tokenized stocks and stock price feeds have been
-            announced for Elysium but are not live yet, so the contracts are not deployed there yet. Live numbers and
+            <strong>Status:</strong> Stonkwell is launching on Elysium. Stock tokens are live on Elysium, but on-chain stock
+            price feeds are not yet, so the contracts are not deployed there yet. $WELL launches on Montra. Live numbers and
             addresses appear in the app automatically once they are.
           </p>
         </Section>

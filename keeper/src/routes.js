@@ -4,7 +4,7 @@
 //   "HYPE"/"NATIVE" native HYPE, address(0) in Uniswap v4
 //   "WELL"        deployment wellToken
 //   "<TICKER>"    that Well's Equity Token, e.g. "META"
-// Consecutive duplicates collapse, so ["IN","USDC","WELL"] for USDC itself is USDC -> WELL.
+// Consecutive duplicates collapse, so ["IN","USDC","HYPE","WELL"] for USDC itself is USDC -> HYPE -> WELL.
 // An empty list (or the string "default") encodes as "0x": the swap adapter's own default path.
 // Otherwise the route is abi.encode(address[] path), the format V4SwapAdapter.swap decodes.
 const { ethers } = require("ethers");

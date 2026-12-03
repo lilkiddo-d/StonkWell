@@ -19,8 +19,8 @@ Stonkwell is a managed-liquidity protocol for tokenized stocks on **Elysium (cha
 | Stock token price feeds (AggregatorV3-compatible USD feeds) | Not published on Elysium yet; per token in `contracts/config/elysium.json` | `WellOracle` | Freshness, `answer > 0` |
 | USDC/USD feed | Not published yet (`priceFeeds.usdcUsdFeed`) | `WellOracle` (immutable) | Every stock price is divided by it |
 | L2 sequencer-uptime feed | None (`sequencerUptimeFeed: null`) | `WellOracle` (optional, owner-settable, 1h grace) | Disabled until set |
-| Stock tokens | Not live on Elysium yet | Wells | May expose `oraclePaused()` during corporate actions; `WellOracle` treats `true` as unpriced |
-| $WELL | Venue not decided. Passed to the deploy script as `WELL_TOKEN_ADDRESS`, or set once afterwards with `DrawdownRetire.setWellToken` (`scripts/set-well-token.js`). Its pool (USDC- or HYPE-paired, optionally hooked) is registered with `scripts/register-well-pool.js` | `DrawdownRetire` (`balanceOf`, `burn`) | If a third-party token is used, it is out of scope. `WellToken.sol` is used only if no token is supplied |
+| Stock tokens | Live: wrapped xStocks (18 decimals) and EQX tokens (8 decimals), see `config/elysium.json` | Wells | May expose `oraclePaused()` during corporate actions; `WellOracle` treats `true` as unpriced |
+| $WELL | Launches on Montra (HYPE-paired, Montra LaunchHook; buy-and-burn route covered by `test/fork/MontraRoute.fork.test.js`). Passed to the deploy script as `WELL_TOKEN_ADDRESS`, or set once afterwards with `DrawdownRetire.setWellToken` (`scripts/set-well-token.js`). Its pool is registered with `scripts/register-well-pool.js` | `DrawdownRetire` (`balanceOf`, `burn`) | If a third-party token is used, it is out of scope. `WellToken.sol` is used only if no token is supplied |
 
 Toolchain: Solidity 0.8.26, `viaIR`, optimizer 200 runs, `evmVersion: cancun`. OpenZeppelin Contracts 5.1.0. `@uniswap/v4-core` 1.0.2, MIT-licensed files only (types, `TickMath`, `SqrtPriceMath`, interfaces).
 

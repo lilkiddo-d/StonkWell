@@ -3,7 +3,32 @@
 export const catalog = {
   "chainId": 99901,
   "usdc": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
-  "equityTokens": {},
+  "equityTokens": {
+    "NVDA": {
+      "name": "NVIDIA",
+      "address": "0x11265018bf2d5a99fb71efae73ad670203c1df44"
+    },
+    "SPY": {
+      "name": "SPDR S&P 500",
+      "address": "0x437c847644ff22cbcf0ea56896aa25504aad93b4"
+    },
+    "QQQ": {
+      "name": "Invesco QQQ",
+      "address": "0x9039ebd84ee2a0e198eb265e692390762995872c"
+    },
+    "TSLA": {
+      "name": "Tesla",
+      "address": "0x7559191f12413d122493fe43de6d0b4544c6579f"
+    },
+    "SPCX": {
+      "name": "SpaceX",
+      "address": "0x8264c91cedfe6cc078116083d5a3e198c16b1898"
+    },
+    "ANT": {
+      "name": "Anthropic",
+      "address": "0x529f5b123d6782f0a09f59587bc87d86adc65652"
+    }
+  },
   "launchWells": [],
   "launchCreditLines": [],
   "heldValueCapUsdc": 25000

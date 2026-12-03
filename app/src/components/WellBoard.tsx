@@ -30,7 +30,7 @@ export function WellBoard() {
         <div className="board-empty">
           <p className="board-empty-title">Launching on Elysium soon</p>
           <p>
-            Wells open as stock tokens and their price feeds go live on Elysium. Each one will appear here with its Held
+            Stock tokens are live on Elysium; Wells open as their price feeds go live. Each one will appear here with its Held
             Value, cap and yield.
           </p>
         </div>

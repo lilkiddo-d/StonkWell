@@ -61,7 +61,7 @@ This is an internal pre-audit note for the 2.0.0 contracts on Elysium. It covers
 | **Third-party code** | OpenZeppelin 5.1 and only the MIT-licensed files of Uniswap v4-core. BUSL files were not copied |
 
 ## Before mainnet
-1. Wait for stock tokens and their price feeds on Elysium; review each feed and token before listing it.
+1. Wait for on-chain stock price feeds on Elysium (stock tokens are already live); review each feed and token before listing it.
 2. Add tests for the v4 contracts against a real Uniswap v4 deployment.
 3. Get an independent audit of `Well`, `WellPositionV4`, `V4SwapAdapter`, `WellOracle` and `BorrowDesk`.
 4. Deploy the admin and guardian multisigs, deploy with `launch.ps1`, and have the timelock accept ownership.

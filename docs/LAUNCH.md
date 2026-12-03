@@ -7,9 +7,9 @@ Stonkwell launches on **Elysium** (chain 99901, gas paid in HYPE). Explorer: htt
 Elysium already has what Stonkwell needs from the chain itself: Uniswap v4 (PoolManager, PositionManager, Permit2) and USDC are live, and their addresses are in `contracts/config/elysium.json`.
 
 What is **not** live yet:
-- **Tokenized stocks.** xStocks has announced Elysium support; nothing is trading yet.
+- **Stock price feeds** are the blocker. Stock tokens are live (wrapped xStocks wNVDAx, wSPYx, wQQQx; EQX tokens EQTSLA, EQSPCX, EQANT, all in `config/elysium.json`), but there is no on-chain price for them yet. Kinetiq's HyperCore price precompile is announced; once it ships, a small adapter can expose it as an AggregatorV3 feed.
 - **Stock price feeds.** Each Well needs an AggregatorV3-compatible USD feed for its stock (Chainlink, RedStone push, Chronicle and others expose this interface), plus a USDC/USD feed.
-- **Liquid hookless stock / USDC pools** on Uniswap v4 for each launch stock.
+- **Liquid hookless stock / USDC pools** on Uniswap v4 for each launch stock. Today stock liquidity sits mostly in thin native-HYPE pools (wSPYx about 56 HYPE, wNVDAx about 36, EQTSLA about 15 on 2026-12-03).
 
 Until those exist, the deploy script refuses a live deploy and the preflight fails with "no stock tokens or price feeds configured yet". That is expected. Nothing below can run before this step is done.
 
@@ -103,12 +103,12 @@ Seed each Well with a small deposit before opening it publicly.
 
 ## 9. $WELL: plug it in and register its pool
 
-Deployed without a token, the site shows "$WELL launching on Elysium soon" and protocol fees wait in the burn contract. Where $WELL trades is still to be decided; any Uniswap v4 pool paired with USDC or native HYPE works.
+Deployed without a token, the site shows "$WELL launching on Elysium soon" and protocol fees wait in the burn contract. $WELL launches on Montra (montramarkets.xyz), paired with native HYPE. Launch it from a wallet other than the deployer. Montra tokens have the working `burn(uint256)` DrawdownRetire needs.
 
 1. **Set the token** (only if you deployed without it). Run `.\set-token.ps1`. It asks for the token address and the deployer key (hidden), checks the token (18 decimals, working `burn`), and sends one transaction. **It is permanent:** only the deployer wallet can do it, only once, and the address can never change afterwards. Commit `contracts\deployments\elysium.json` afterwards so the records match. This power belongs to the deployer alone and is not part of the timelock handoff, so it can happen before or after step 7.
-2. **Describe the pool.** Fill in `wellPool` in `config/elysium.json`: `pairedWith` (`"USDC"` or `"HYPE"`), `fee`, `tickSpacing`, and `hook` (`null` for a hookless pool; a hook address if the pool has one).
+2. **Check the pool.** `wellPool` in `config/elysium.json` is already set for Montra (HYPE pair, dynamic fee, tickSpacing 200, Montra LaunchHook). Change it only if Montra changes its pool terms.
 3. **Register it.** Run `node contracts\scripts\register-well-pool.js`. It checks the pool exists and has liquidity, then prints the transactions: direct transactions from the deployer wallet if the handoff is not executed yet, or a timelock schedule/execute pair for the admin Safe afterwards. A hooked pool gets `setHookAllowed` in the same batch.
-4. **Keeper route.** The keeper's default drawdown route is `IN → USDC → WELL`, which fits a USDC-paired pool. For a HYPE-paired pool, set `drawdown.defaultRoute` in `keeper/config.json` to `["IN","USDC","HYPE","WELL"]`, and also register a hookless HYPE/USDC pool on the swap adapter (`setPool`, through the timelock after the handoff); `register-well-pool.js` registers only the $WELL pool itself.
+4. **Keeper route.** The keeper's default drawdown route is `IN → USDC → HYPE → WELL`, and the deploy already registered the hookless HYPE/USDC pool and allowed the Montra hook. Nothing to change.
 5. **Size the runs.** Keep `DrawdownRetire.maxInputPerRun` small relative to the $WELL pool's depth (launch: 250 USDC and 0.5 stock token per run, one run per hour). There is no $WELL price feed, so the run limit is the real bound on price impact.
 
 The keeper starts buying and burning on its next cycle; until the pool is registered its quotes fail and it skips drawdowns.

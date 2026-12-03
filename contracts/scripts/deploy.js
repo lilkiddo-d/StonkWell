@@ -72,7 +72,15 @@ async function main() {
     ? await deploy("V4SwapAdapter", [deployer.address, config.uniswap.poolManager, env.usdc])
     : env.swap;
   out.swapAdapter = await swap.getAddress();
-  // The $WELL pool is registered on the adapter once $WELL trades, with scripts/register-well-pool.js.
+  if (LIVE) {
+    // Buy-and-burn route: fee token → USDC → native HYPE → $WELL. $WELL launches on Montra, behind its LaunchHook
+    // and paired with HYPE. The hook and the hookless HYPE / USDC leg are set now while the deployer still owns the
+    // adapter; the $WELL pool itself is registered once $WELL exists, with scripts/register-well-pool.js.
+    if (config.wellPool.hook) await (await swap.setHookAllowed(config.wellPool.hook, true)).wait();
+    const h = config.uniswap.hypeUsdcPool;
+    await (await swap.setPool({ currency0: ethers.ZeroAddress, currency1: env.usdc, fee: h.fee, tickSpacing: h.tickSpacing, hooks: ethers.ZeroAddress })).wait();
+    console.log(`  ${config.wellPool.hook ? "Montra hook allowed, " : ""}HYPE/USDC ${h.fee}/${h.tickSpacing} pool registered`);
+  }
 
   const drawdown = await deploy("DrawdownRetire", [
     wellToken ?? ethers.ZeroAddress,

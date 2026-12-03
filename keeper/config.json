@@ -30,7 +30,7 @@
   "drawdown": {
     "enabled": true,
     "slippageBps": 200,
-    "defaultRoute": ["IN", "USDC", "WELL"],
+    "defaultRoute": ["IN", "USDC", "HYPE", "WELL"],
     "routes": {}
   },
 

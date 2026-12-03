@@ -10,7 +10,7 @@ Managed, oracle-guarded liquidity for tokenized stocks on **Elysium**, Kinetiq's
 
 ## Status
 
-Elysium (chain 99901) has Uniswap v4 and USDC live. **Tokenized stocks and their price feeds are not live on Elysium yet**, so Stonkwell is not deployed. The deploy script and preflight refuse a live deploy until `contracts/config/elysium.json` lists stock tokens and price feeds. See [`docs/LAUNCH.md`](docs/LAUNCH.md).
+Elysium (chain 99901) has Uniswap v4, USDC and stock tokens live (wrapped xStocks wNVDAx, wSPYx, wQQQx and EQX tokens EQTSLA, EQSPCX, EQANT, listed in `contracts/config/elysium.json`). **There is no on-chain stock price feed on Elysium yet** (Kinetiq's HyperCore price precompile is announced), so Stonkwell is not deployed: the deploy script and preflight refuse a live deploy until each launch stock has a price feed. $WELL launches on the Montra launchpad, paired with HYPE; the buy-and-burn route through a Montra pool is proven by `test/fork/MontraRoute.fork.test.js`. See [`docs/LAUNCH.md`](docs/LAUNCH.md).
 
 ## Layout
 

@@ -99,7 +99,7 @@ WantedBy=multi-user.target
 | `harvest.minFeesUsdc` | 0 | Wait until pending fees are worth at least this. |
 | `feeRouter.enabled` | true | Route every non-zero fee token each cycle. |
 | `drawdown.slippageBps` | 200 | `minWellOut = quote × (1 − slippage)`. |
-| `drawdown.defaultRoute` | `["IN","USDC","WELL"]` | Hop list for every fee token (see below). Use `["IN","USDC","HYPE","WELL"]` if $WELL trades against HYPE. |
+| `drawdown.defaultRoute` | `["IN","USDC","HYPE","WELL"]` | Hop list for every fee token (see below). $WELL trades on Montra against native HYPE, so fees go USDC → HYPE → $WELL. |
 | `drawdown.routes` | `{}` | Per-token override, keyed by ticker (`"META"`), `"USDC"` or token address. |
 | `borrowDesk.claimReserves` | true | Call `claimReserves()` every `claimIntervalSeconds` (86400). |
 | `borrowDesk.logUnhealthy` | false | Scan `Borrowed` events from `scanFromBlock` in `scanChunkBlocks` chunks and warn about accounts with health factor < 1. Set `scanFromBlock` to the BorrowDesk deploy block before enabling it on Elysium. |
@@ -138,7 +138,7 @@ Checks the router's balance of USDC and every Well's stock token and calls `rout
 - Candidates: every fee token DrawdownRetire holds with a non-zero `maxInputPerRun`, sized `min(balance, maxInputPerRun)`, largest oracle value first. A held token with no input limit is logged as a governance to-do.
 - Quote: `drawdown.staticCall(token, amount, 1, route)` from the keeper returns the $WELL the real swap delivers; `minWellOut = quote × (1 − slippageBps)`. The keeper then sends `drawdown(token, amount, minWellOut, route)`. If a token's quote reverts it logs the reason and tries the next one.
 
-> **The $WELL pool.** Drawdowns need a route into $WELL on the swap adapter. Until the $WELL pool is registered (`contracts/scripts/register-well-pool.js`, which reads `wellPool` from `contracts/config/elysium.json`), the quote reverts (`InvalidRoute()`), and the keeper logs `quote failed, skipping this token` on each cycle and carries on; nothing is sent. Once the pool is registered, drawdowns start on the next cycle without keeper changes. The default route `IN → USDC → WELL` fits a USDC-paired $WELL pool. If $WELL trades against native HYPE, set `drawdown.defaultRoute` to `["IN","USDC","HYPE","WELL"]` and make sure a hookless HYPE/USDC pool is also registered on the adapter. A young $WELL pool is thin, so keep `DrawdownRetire.maxInputPerRun` modest (250 USDC per run at launch).
+> **The $WELL pool.** Drawdowns need a route into $WELL on the swap adapter. Until the $WELL pool is registered (`contracts/scripts/register-well-pool.js`, which reads `wellPool` from `contracts/config/elysium.json`), the quote reverts (`InvalidRoute()`), and the keeper logs `quote failed, skipping this token` on each cycle and carries on; nothing is sent. Once the pool is registered, drawdowns start on the next cycle without keeper changes. $WELL trades on Montra against native HYPE, so the default route is `IN → USDC → HYPE → WELL`; the deploy registers the hookless HYPE/USDC pool and allows the Montra hook. A young $WELL pool is thin, so keep `DrawdownRetire.maxInputPerRun` modest (250 USDC per run at launch).
 
 ## Not automated
 

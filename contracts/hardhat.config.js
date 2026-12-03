@@ -15,7 +15,7 @@ module.exports = {
   },
   paths: {
     sources: "./src",
-    tests: "./test/unit",
+    tests: FORK ? "./test/fork" : "./test/unit",
   },
   mocha: { timeout: FORK ? 600_000 : 60_000 },
   networks: {

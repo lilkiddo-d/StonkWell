@@ -92,7 +92,7 @@ export function WellTokenDetails() {
             {tradeUrl ? (
               <a className="btn btn-gold" href={tradeUrl} target="_blank" rel="noreferrer">Trade $WELL ↗</a>
             ) : (
-              <span className="soon-tag">Trading venue announced at launch</span>
+              <span className="soon-tag">Launching on Montra</span>
             )}
             <button className="btn" onClick={copy}>{copied ? "Copied" : "Copy address"}</button>
             {isConnected && (

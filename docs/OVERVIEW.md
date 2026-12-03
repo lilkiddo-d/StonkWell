@@ -165,7 +165,9 @@ No contract has a function that lets any role withdraw user deposits.
 | Deploy script, preflight, launch script | ✅ Ready; refuse a live deploy until stock tokens and feeds are configured |
 | Web app | ✅ Builds; runs locally against a seeded demo chain |
 | Keeper | ✅ Written; dry-run by default |
-| Stock tokens and price feeds on Elysium | ⏳ Not live yet (xStocks has announced Elysium support) |
+| Stock tokens on Elysium | ✅ Live (wrapped xStocks and EQX tokens) |
+| Stock price feeds on Elysium | ⏳ Not live yet (HyperCore price precompile announced) |
+| $WELL buy-and-burn through Montra | ✅ Proven on an Elysium fork |
 | Independent audit | ⏳ Not started |
 | Elysium deployment | ⏳ Not deployed |
 

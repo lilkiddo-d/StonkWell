@@ -30,8 +30,8 @@ export function WellList() {
         <div className="card notice">
           <h3>Wells are launching on Elysium soon</h3>
           <p>
-            Tokenized stocks and stock price feeds have been announced for Elysium but are not live yet. Each Well opens
-            once its stock token, price feed and Uniswap v4 pool are live, and appears here automatically.
+            Stock tokens are live on Elysium; on-chain stock price feeds are next. Each Well opens once its stock has a
+            price feed and a Uniswap v4 pool, and appears here automatically.
           </p>
         </div>
       )}

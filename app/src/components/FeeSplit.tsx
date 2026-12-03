@@ -28,7 +28,7 @@ export function FeeSplit() {
           {tradeUrl && !pending ? (
             <a className="btn btn-gold" href={tradeUrl} target="_blank" rel="noreferrer">Trade $WELL ↗</a>
           ) : (
-            <span className="soon-tag">$WELL launching on Elysium soon</span>
+            <span className="soon-tag">$WELL launching on Montra</span>
           )}
         </div>
       </div>
