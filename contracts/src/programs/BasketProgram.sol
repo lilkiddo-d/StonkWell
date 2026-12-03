@@ -12,13 +12,13 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Well} from "../Well.sol";
 
 /// @title BasketProgram
-/// @notice One USDG deposit spread across several Wells. The keeper moves capital between listed
+/// @notice One USDC deposit spread across several Wells. The keeper moves capital between listed
 ///         Wells as their Yield Rates change, within a per-Well allocation ceiling.
-/// @dev Launches closed (`heldValueCap` 0). USDG exits are served from idle balance only;
+/// @dev Launches closed (`heldValueCap` 0). USDC exits are served from idle balance only;
 ///      `redeemInKind` always returns the holder's slice of every Well position instead.
 contract BasketProgram is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     /// @notice Release of the Stonkwell contracts this deployment was built from.
-    string public constant VERSION = "1.2.0";
+    string public constant VERSION = "2.0.0";
 
     using SafeERC20 for IERC20;
 
@@ -38,7 +38,7 @@ contract BasketProgram is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     event WellDelisted(address indexed well);
     event Allocated(address indexed well, uint256 assets, uint256 shares);
     event Deallocated(address indexed well, uint256 shares, uint256 assets);
-    event RedeemedInKind(address indexed owner, address indexed receiver, uint256 shares, uint256 usdg);
+    event RedeemedInKind(address indexed owner, address indexed receiver, uint256 shares, uint256 usdc);
     event HeldValueCapSet(uint256 cap);
     event MaxAllocationSet(uint16 bps);
 
@@ -47,9 +47,9 @@ contract BasketProgram is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     error OverAllocated();
     error StillHeld();
 
-    constructor(IERC20 usdg, address admin, address guardian, address keeper, string memory name_, string memory symbol_)
+    constructor(IERC20 usdc, address admin, address guardian, address keeper, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
-        ERC4626(usdg)
+        ERC4626(usdc)
     {
         if (admin == address(0) || guardian == address(0) || keeper == address(0) || admin == guardian) {
             revert InvalidConfig();
@@ -118,23 +118,23 @@ contract BasketProgram is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         return super.redeem(shares, receiver, owner);
     }
 
-    /// @notice Burns Program shares for pro-rata idle USDG plus Well shares, with no price check.
+    /// @notice Burns Program shares for pro-rata idle USDC plus Well shares, with no price check.
     function redeemInKind(uint256 shares, address receiver, address owner)
         external
         nonReentrant
-        returns (uint256 usdgOut)
+        returns (uint256 usdcOut)
     {
         if (shares == 0) revert InvalidConfig();
         if (msg.sender != owner) _spendAllowance(owner, msg.sender, shares);
         uint256 supply = totalSupply();
         _burn(owner, shares);
-        usdgOut = Math.mulDiv(IERC20(asset()).balanceOf(address(this)), shares, supply);
-        if (usdgOut != 0) IERC20(asset()).safeTransfer(receiver, usdgOut);
+        usdcOut = Math.mulDiv(IERC20(asset()).balanceOf(address(this)), shares, supply);
+        if (usdcOut != 0) IERC20(asset()).safeTransfer(receiver, usdcOut);
         for (uint256 i; i < _wells.length; ++i) {
             uint256 part = Math.mulDiv(_wells[i].balanceOf(address(this)), shares, supply);
             if (part != 0) IERC20(address(_wells[i])).safeTransfer(receiver, part);
         }
-        emit RedeemedInKind(owner, receiver, shares, usdgOut);
+        emit RedeemedInKind(owner, receiver, shares, usdcOut);
     }
 
     function _decimalsOffset() internal pure override returns (uint8) {

@@ -8,9 +8,9 @@ const { buildRoute } = require("../routes");
 const BPS = 10_000n;
 const WAD = 10n ** 18n;
 
-/// Fee tokens the protocol can hold: USDG plus every Well's Equity Token.
+/// Fee tokens the protocol can hold: USDC plus every Well's Equity Token.
 function feeTokens(ctx) {
-  const list = [{ symbol: "USDG", address: ethers.getAddress(ctx.dep.usdg) }];
+  const list = [{ symbol: "USDC", address: ethers.getAddress(ctx.dep.usdc) }];
   for (const [ticker, w] of Object.entries(ctx.dep.wells || {})) list.push({ symbol: ticker, address: ethers.getAddress(w.equityToken) });
   return list;
 }
@@ -82,10 +82,10 @@ async function runDrawdown(ctx) {
     }
     const amount = bal < cap ? bal : cap;
     let value = null;
-    if (t.symbol === "USDG") value = amount;
+    if (t.symbol === "USDC") value = amount;
     else if (oracle) {
       try {
-        if (await oracle.isFresh(t.address)) value = await oracle.usdgValue(t.address, amount);
+        if (await oracle.isFresh(t.address)) value = await oracle.usdcValue(t.address, amount);
       } catch {}
     }
     candidates.push({ ...t, bal, cap, amount, value });
@@ -94,7 +94,7 @@ async function runDrawdown(ctx) {
     log.info("no fee tokens to draw down");
     return;
   }
-  // Largest known USDG value first; unpriced (stale) tokens last.
+  // Largest known USDC value first; unpriced (stale) tokens last.
   candidates.sort((a, b) => (a.value === null ? 1 : b.value === null ? -1 : a.value > b.value ? -1 : a.value < b.value ? 1 : 0));
 
   for (const c of candidates) {
@@ -118,7 +118,7 @@ async function runDrawdown(ctx) {
     } catch (e) {
       const why = reason(e);
       const hint = path && path.includes(ethers.ZeroAddress)
-        ? "route uses native ETH; the swap adapter must support native ETH hops and the hooked Pons $WELL pool first"
+        ? "route uses native HYPE; register the $WELL pool on the swap adapter first (scripts/register-well-pool.js)"
         : undefined;
       tlog.warn("quote failed, skipping this token", { amountIn: c.amount, path: pathText, reason: why, hint });
       continue;
@@ -132,7 +132,7 @@ async function runDrawdown(ctx) {
       amountIn: c.amount,
       balance: c.bal,
       cap: c.cap,
-      valueUsdg: c.value === null ? "unpriced" : ethers.formatUnits(c.value, 6),
+      valueUsdc: c.value === null ? "unpriced" : ethers.formatUnits(c.value, 6),
       path: pathText,
       quotedWell: ethers.formatEther(quoted),
       minWellOut: ethers.formatEther(minOut),
@@ -144,8 +144,8 @@ async function runDrawdown(ctx) {
 }
 
 function symbolOf(ctx, a) {
-  if (a === ethers.ZeroAddress) return "ETH";
-  if (a.toLowerCase() === String(ctx.dep.usdg).toLowerCase()) return "USDG";
+  if (a === ethers.ZeroAddress) return "HYPE";
+  if (a.toLowerCase() === String(ctx.dep.usdc).toLowerCase()) return "USDC";
   if (a.toLowerCase() === String(ctx.dep.wellToken).toLowerCase()) return "WELL";
   for (const [t, w] of Object.entries(ctx.dep.wells || {})) if (a.toLowerCase() === w.equityToken.toLowerCase()) return t;
   return a;

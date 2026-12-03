@@ -1,12 +1,12 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, EQ, FEED, baseFixture, sink } = require("./fixtures");
+const { USDC, EQ, FEED, baseFixture, sink } = require("./fixtures");
 
 describe("Well (extra coverage)", function () {
   function config(ctx, overrides = {}) {
     return {
-      usdg: ctx.usdg.target,
+      usdc: ctx.usdc.target,
       equityToken: ctx.amd.equity.target,
       position: ctx.amd.position.target,
       oracle: ctx.oracle.target,
@@ -15,7 +15,7 @@ describe("Well (extra coverage)", function () {
       admin: ctx.admin.address,
       guardian: ctx.guardian.address,
       keeper: ctx.keeper.address,
-      heldValueCap: USDG(1_000_000),
+      heldValueCap: USDC(1_000_000),
       ...overrides,
     };
   }
@@ -42,14 +42,14 @@ describe("Well (extra coverage)", function () {
     it("stores its wiring and default risk parameters", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, equity, position } = ctx.amd;
-      expect(await well.asset()).to.equal(ctx.usdg.target);
+      expect(await well.asset()).to.equal(ctx.usdc.target);
       expect(await well.equityToken()).to.equal(equity.target);
       expect(await well.position()).to.equal(position.target);
       expect(await well.feeRouter()).to.equal(ctx.feeRouter.target);
       expect(await well.protocolShareBps()).to.equal(3000);
       expect(await well.maxPoolDeviationBps()).to.equal(200);
       expect(await well.maxSwapLossBps()).to.equal(100);
-      expect(await well.decimals()).to.equal(12); // 6 USDG decimals + 6 offset
+      expect(await well.decimals()).to.equal(12); // 6 USDC decimals + 6 offset
       expect(await well.hasRole(await well.GUARDIAN_ROLE(), ctx.admin.address)).to.equal(false);
     });
   });
@@ -58,51 +58,51 @@ describe("Well (extra coverage)", function () {
     it("maxDeposit / maxMint drop to zero once Held Value reaches the cap", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await well.connect(ctx.admin).setHeldValueCap(USDG(1_000));
+      await well.connect(ctx.admin).setHeldValueCap(USDC(1_000));
       expect(await well.maxMint(ctx.alice)).to.be.gt(0);
-      await sink(ctx, well, ctx.alice, USDG(1_000));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
       expect(await well.maxDeposit(ctx.alice)).to.equal(0);
       expect(await well.maxMint(ctx.alice)).to.equal(0);
 
-      await ctx.usdg.connect(ctx.alice).approve(well, USDG(10));
+      await ctx.usdc.connect(ctx.alice).approve(well, USDC(10));
       await expect(well.connect(ctx.alice).mint(1n, ctx.alice.address)).to.be.revertedWithCustomError(
         well,
         "ERC4626ExceededMaxMint"
       );
 
       // Lowering the cap below Held Value keeps it closed rather than underflowing.
-      await well.connect(ctx.guardian).lowerHeldValueCap(USDG(500));
+      await well.connect(ctx.guardian).lowerHeldValueCap(USDC(500));
       expect(await well.maxDeposit(ctx.alice)).to.equal(0);
     });
 
-    it("mints an exact share amount for USDG", async function () {
+    it("mints an exact share amount for USDC", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      const shares = await well.previewDeposit(USDG(100));
+      const shares = await well.previewDeposit(USDC(100));
       const assets = await well.previewMint(shares);
-      await ctx.usdg.connect(ctx.alice).approve(well, assets);
+      await ctx.usdc.connect(ctx.alice).approve(well, assets);
       await expect(well.connect(ctx.alice).mint(shares, ctx.alice.address)).to.emit(well, "Deposit");
       expect(await well.balanceOf(ctx.alice)).to.equal(shares);
       expect(await well.totalAssets()).to.equal(assets);
     });
 
-    it("rejects USDG exits above maxWithdraw / maxRedeem", async function () {
+    it("rejects USDC exits above maxWithdraw / maxRedeem", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
       const shares = await well.balanceOf(ctx.alice);
       await expect(
-        well.connect(ctx.alice).withdraw(USDG(1_001), ctx.alice.address, ctx.alice.address)
+        well.connect(ctx.alice).withdraw(USDC(1_001), ctx.alice.address, ctx.alice.address)
       ).to.be.revertedWithCustomError(well, "ERC4626ExceededMaxWithdraw");
       await expect(
         well.connect(ctx.alice).redeem(shares + 1n, ctx.alice.address, ctx.alice.address)
       ).to.be.revertedWithCustomError(well, "ERC4626ExceededMaxRedeem");
     });
 
-    it("blocks USDG exits while the price is stale", async function () {
+    it("blocks USDC exits while the price is stale", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
       await time.increase(3601);
       expect(await well.maxWithdraw(ctx.alice)).to.equal(0);
       await expect(well.connect(ctx.alice).withdraw(1n, ctx.alice.address, ctx.alice.address)).to.be.reverted;
@@ -112,14 +112,14 @@ describe("Well (extra coverage)", function () {
     it("lets a spender withdraw on the owner's behalf only with allowance", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
       await expect(
-        well.connect(ctx.bob).withdraw(USDG(100), ctx.bob.address, ctx.alice.address)
+        well.connect(ctx.bob).withdraw(USDC(100), ctx.bob.address, ctx.alice.address)
       ).to.be.revertedWithCustomError(well, "ERC20InsufficientAllowance");
       await well.connect(ctx.alice).approve(ctx.bob, await well.balanceOf(ctx.alice));
-      const before = await ctx.usdg.balanceOf(ctx.bob);
-      await well.connect(ctx.bob).withdraw(USDG(100), ctx.bob.address, ctx.alice.address);
-      expect((await ctx.usdg.balanceOf(ctx.bob)) - before).to.equal(USDG(100));
+      const before = await ctx.usdc.balanceOf(ctx.bob);
+      await well.connect(ctx.bob).withdraw(USDC(100), ctx.bob.address, ctx.alice.address);
+      expect((await ctx.usdc.balanceOf(ctx.bob)) - before).to.equal(USDC(100));
     });
   });
 
@@ -127,25 +127,25 @@ describe("Well (extra coverage)", function () {
     it("rejects when pool spot is below the oracle beyond the limit, accepts at the edge", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position } = ctx.amd;
-      await ctx.usdg.connect(ctx.alice).approve(well, USDG(200));
+      await ctx.usdc.connect(ctx.alice).approve(well, USDC(200));
 
-      await position.setSpot(USDG(140));
-      await expect(well.connect(ctx.alice).deposit(USDG(100), ctx.alice.address))
+      await position.setSpot(USDC(140));
+      await expect(well.connect(ctx.alice).deposit(USDC(100), ctx.alice.address))
         .to.be.revertedWithCustomError(well, "PoolDeviation")
-        .withArgs(USDG(140), USDG(150));
+        .withArgs(USDC(140), USDC(150));
 
       // exactly 2% away is allowed (strict >)
-      await position.setSpot(USDG(147));
-      await well.connect(ctx.alice).deposit(USDG(100), ctx.alice.address);
-      await position.setSpot(USDG(153));
-      await well.connect(ctx.alice).deposit(USDG(100), ctx.alice.address);
+      await position.setSpot(USDC(147));
+      await well.connect(ctx.alice).deposit(USDC(100), ctx.alice.address);
+      await position.setSpot(USDC(153));
+      await well.connect(ctx.alice).deposit(USDC(100), ctx.alice.address);
     });
 
     it("also guards withdraw, redeem and rebalance but not redeemInKind", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
-      await position.setSpot(USDG(100));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
+      await position.setSpot(USDC(100));
       await expect(well.connect(ctx.alice).withdraw(1n, ctx.alice.address, ctx.alice.address)).to.be.revertedWithCustomError(
         well,
         "PoolDeviation"
@@ -182,23 +182,23 @@ describe("Well (extra coverage)", function () {
     it("while paused: sinking, minting and rebalancing stop; every exit and harvest stays open", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(3_000));
-      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(1_000), "0x");
+      await sink(ctx, well, ctx.alice, USDC(3_000));
+      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(1_000), "0x");
       await well.connect(ctx.guardian).pause();
 
       expect(await well.maxDeposit(ctx.alice)).to.equal(0);
       expect(await well.maxMint(ctx.alice)).to.equal(0);
-      await ctx.usdg.connect(ctx.alice).approve(well, USDG(10));
-      await expect(well.connect(ctx.alice).deposit(USDG(1), ctx.alice.address)).to.be.revertedWithCustomError(well, "EnforcedPause");
+      await ctx.usdc.connect(ctx.alice).approve(well, USDC(10));
+      await expect(well.connect(ctx.alice).deposit(USDC(1), ctx.alice.address)).to.be.revertedWithCustomError(well, "EnforcedPause");
       await expect(well.connect(ctx.alice).mint(1n, ctx.alice.address)).to.be.revertedWithCustomError(well, "EnforcedPause");
       await expect(well.connect(ctx.keeper).rebalance(-600, 600, false, 0, "0x")).to.be.revertedWithCustomError(
         well,
         "EnforcedPause"
       );
 
-      await position.accrueFees(0, USDG(10));
+      await position.accrueFees(0, USDC(10));
       await well.harvest();
-      await well.connect(ctx.alice).withdraw(USDG(500), ctx.alice.address, ctx.alice.address);
+      await well.connect(ctx.alice).withdraw(USDC(500), ctx.alice.address, ctx.alice.address);
       await well.connect(ctx.alice).redeem((await well.balanceOf(ctx.alice)) / 3n, ctx.alice.address, ctx.alice.address);
       await well.connect(ctx.alice).redeemInKind(await well.balanceOf(ctx.alice), ctx.alice.address, ctx.alice.address, 0, 0);
       expect(await well.totalSupply()).to.equal(0);
@@ -221,12 +221,12 @@ describe("Well (extra coverage)", function () {
     it("lowerHeldValueCap accepts an equal cap and emits", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await expect(well.connect(ctx.guardian).lowerHeldValueCap(USDG(1_000_000)))
+      await expect(well.connect(ctx.guardian).lowerHeldValueCap(USDC(1_000_000)))
         .to.emit(well, "HeldValueCapSet")
-        .withArgs(USDG(1_000_000));
-      await expect(well.connect(ctx.admin).setHeldValueCap(USDG(2_000_000)))
+        .withArgs(USDC(1_000_000));
+      await expect(well.connect(ctx.admin).setHeldValueCap(USDC(2_000_000)))
         .to.emit(well, "HeldValueCapSet")
-        .withArgs(USDG(2_000_000));
+        .withArgs(USDC(2_000_000));
     });
 
     it("validates risk limits against hard maxima", async function () {
@@ -251,21 +251,21 @@ describe("Well (extra coverage)", function () {
     it("fee split: accepts exactly 30%, harvests pending fees at the old share before changing it", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
       await expect(well.connect(ctx.admin).setProtocolShareBps(3000)).to.emit(well, "ProtocolShareSet").withArgs(3000);
 
-      await position.accrueFees(0, USDG(100));
+      await position.accrueFees(0, USDC(100));
       await well.connect(ctx.admin).setProtocolShareBps(0);
-      expect(await ctx.usdg.balanceOf(ctx.feeRouter)).to.equal(USDG(30));
+      expect(await ctx.usdc.balanceOf(ctx.feeRouter)).to.equal(USDC(30));
       expect(await well.protocolShareBps()).to.equal(0);
 
       // With a 0% share nothing leaves for the FeeRouter, but gross fees are still tracked.
-      await position.accrueFees(EQ(1), USDG(100));
-      await expect(well.harvest()).to.emit(well, "FeesHarvested").withArgs(EQ(1), USDG(100), 0, 0);
-      expect(await ctx.usdg.balanceOf(ctx.feeRouter)).to.equal(USDG(30));
+      await position.accrueFees(EQ(1), USDC(100));
+      await expect(well.harvest()).to.emit(well, "FeesHarvested").withArgs(EQ(1), USDC(100), 0, 0);
+      expect(await ctx.usdc.balanceOf(ctx.feeRouter)).to.equal(USDC(30));
       expect(await ctx.amd.equity.balanceOf(ctx.feeRouter)).to.equal(0);
       expect(await well.grossEquityFees()).to.equal(EQ(1));
-      expect(await well.grossUsdgFees()).to.equal(USDG(200));
+      expect(await well.grossUsdcFees()).to.equal(USDC(200));
     });
 
     it("harvest with no pending fees is a no-op", async function () {
@@ -279,7 +279,7 @@ describe("Well (extra coverage)", function () {
       await position.accrueFees(EQ(10), 0);
       await expect(well.harvest()).to.emit(well, "FeesHarvested").withArgs(EQ(10), 0, EQ(3), 0);
       expect(await equity.balanceOf(ctx.feeRouter)).to.equal(EQ(3));
-      expect(await ctx.usdg.balanceOf(ctx.feeRouter)).to.equal(0);
+      expect(await ctx.usdc.balanceOf(ctx.feeRouter)).to.equal(0);
     });
   });
 
@@ -287,20 +287,20 @@ describe("Well (extra coverage)", function () {
     it("can sell Equity Token, or skip the swap entirely", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position, equity } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(3_000));
-      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(3_000), "0x");
-      expect(await ctx.usdg.balanceOf(position)).to.equal(0);
+      await sink(ctx, well, ctx.alice, USDC(3_000));
+      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(3_000), "0x");
+      expect(await ctx.usdc.balanceOf(position)).to.equal(0);
       const eq = await equity.balanceOf(position);
       expect(eq).to.be.closeTo(EQ(20), EQ(0.000001));
 
       await expect(well.connect(ctx.keeper).rebalance(-120, 120, false, EQ(10), "0x"))
         .to.emit(well, "Rebalanced")
         .withArgs(-120, 120, 1);
-      expect(await ctx.usdg.balanceOf(position)).to.equal(USDG(1_500));
+      expect(await ctx.usdc.balanceOf(position)).to.equal(USDC(1_500));
       expect(await equity.balanceOf(position)).to.equal(eq - EQ(10));
 
       await well.connect(ctx.keeper).rebalance(-60, 60, false, 0, "0x");
-      expect(await ctx.usdg.balanceOf(position)).to.equal(USDG(1_500));
+      expect(await ctx.usdc.balanceOf(position)).to.equal(USDC(1_500));
       expect(await position.entries()).to.equal(3);
     });
 
@@ -313,39 +313,39 @@ describe("Well (extra coverage)", function () {
     it("bounds the swap with the oracle minOut (adapter under-delivers -> reverts)", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, equity } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(3_000));
-      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(1_500), "0x");
+      await sink(ctx, well, ctx.alice, USDC(3_000));
+      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(1_500), "0x");
       // 2% worse than oracle on the sell side; limit is 1%.
-      await ctx.swap.setRate(equity, ctx.usdg, ((USDG(147) * 10n ** 18n) / EQ(1)));
+      await ctx.swap.setRate(equity, ctx.usdc, ((USDC(147) * 10n ** 18n) / EQ(1)));
       await expect(well.connect(ctx.keeper).rebalance(-600, 600, false, EQ(5), "0x")).to.be.reverted;
     });
   });
 
-  describe("USDG exits that sell idle Equity Token", function () {
+  describe("USDC exits that sell idle Equity Token", function () {
     it("sells idle Equity Token when the range is empty", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, equity } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(10_000));
+      await sink(ctx, well, ctx.alice, USDC(10_000));
       // Idle equity in the Well with an empty range (e.g. donated / compounded).
       await equity.mint(well, EQ(10));
-      expect(await well.totalAssets()).to.equal(USDG(11_500));
+      expect(await well.totalAssets()).to.equal(USDC(11_500));
 
-      const before = await ctx.usdg.balanceOf(ctx.alice);
-      await well.connect(ctx.alice).withdraw(USDG(11_000), ctx.alice.address, ctx.alice.address);
-      expect((await ctx.usdg.balanceOf(ctx.alice)) - before).to.equal(USDG(11_000));
+      const before = await ctx.usdc.balanceOf(ctx.alice);
+      await well.connect(ctx.alice).withdraw(USDC(11_000), ctx.alice.address, ctx.alice.address);
+      expect((await ctx.usdc.balanceOf(ctx.alice)) - before).to.equal(USDC(11_000));
       expect(await equity.balanceOf(well)).to.be.lt(EQ(10));
       expect(await equity.balanceOf(well)).to.be.gt(EQ(3));
     });
 
-    it("pulls only USDG from a USDG-only range without swapping", async function () {
+    it("pulls only USDC from a USDC-only range without swapping", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(10_000));
+      await sink(ctx, well, ctx.alice, USDC(10_000));
       await well.connect(ctx.keeper).rebalance(-600, 600, false, 0, "0x");
-      expect(await ctx.usdg.balanceOf(position)).to.equal(USDG(10_000));
-      const before = await ctx.usdg.balanceOf(ctx.alice);
+      expect(await ctx.usdc.balanceOf(position)).to.equal(USDC(10_000));
+      const before = await ctx.usdc.balanceOf(ctx.alice);
       await well.connect(ctx.alice).redeem((await well.balanceOf(ctx.alice)) / 2n, ctx.alice.address, ctx.alice.address);
-      expect((await ctx.usdg.balanceOf(ctx.alice)) - before).to.be.closeTo(USDG(5_000), 1n);
+      expect((await ctx.usdc.balanceOf(ctx.alice)) - before).to.be.closeTo(USDC(5_000), 1n);
     });
   });
 
@@ -360,35 +360,35 @@ describe("Well (extra coverage)", function () {
     it("needs allowance for a third party and spends it", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
       const shares = await well.balanceOf(ctx.alice);
       await expect(
         well.connect(ctx.bob).redeemInKind(shares, ctx.bob.address, ctx.alice.address, 0, 0)
       ).to.be.revertedWithCustomError(well, "ERC20InsufficientAllowance");
       await well.connect(ctx.alice).approve(ctx.bob, shares);
-      const before = await ctx.usdg.balanceOf(ctx.bob);
+      const before = await ctx.usdc.balanceOf(ctx.bob);
       await expect(well.connect(ctx.bob).redeemInKind(shares, ctx.bob.address, ctx.alice.address, 0, 0)).to.emit(
         well,
         "RedeemedInKind"
       );
-      expect((await ctx.usdg.balanceOf(ctx.bob)) - before).to.equal(USDG(1_000));
+      expect((await ctx.usdc.balanceOf(ctx.bob)) - before).to.equal(USDC(1_000));
       expect(await well.allowance(ctx.alice, ctx.bob)).to.equal(0);
     });
 
-    it("enforces minEquity and minUsdg slippage bounds", async function () {
+    it("enforces minEquity and minUsdc slippage bounds", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(3_000));
-      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(1_500), "0x");
+      await sink(ctx, well, ctx.alice, USDC(3_000));
+      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(1_500), "0x");
       const shares = await well.balanceOf(ctx.alice);
       const [he, hu] = await well.holdings();
-      expect(hu).to.equal(USDG(1_500));
+      expect(hu).to.equal(USDC(1_500));
       const a = well.connect(ctx.alice);
       await expect(a.redeemInKind(shares, ctx.alice.address, ctx.alice.address, he + 1n, 0)).to.be.revertedWithCustomError(
         well,
         "Slippage"
       );
-      await expect(a.redeemInKind(shares, ctx.alice.address, ctx.alice.address, 0, USDG(1_500) + 1n)).to.be.revertedWithCustomError(
+      await expect(a.redeemInKind(shares, ctx.alice.address, ctx.alice.address, 0, USDC(1_500) + 1n)).to.be.revertedWithCustomError(
         well,
         "Slippage"
       );
@@ -400,33 +400,33 @@ describe("Well (extra coverage)", function () {
     it("rounds down in favour of remaining holders and returns idle plus range balances", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, equity } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(3_000));
-      await sink(ctx, well, ctx.bob, USDG(3_000));
-      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(3_000), "0x");
+      await sink(ctx, well, ctx.alice, USDC(3_000));
+      await sink(ctx, well, ctx.bob, USDC(3_000));
+      await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(3_000), "0x");
       await equity.mint(well, EQ(1)); // idle equity on top of the range
-      await ctx.usdg.mint(well, USDG(7)); // idle USDG on top of the range
+      await ctx.usdc.mint(well, USDC(7)); // idle USDC on top of the range
 
-      // A dust redemption pays no USDG (rounds to zero) but still burns the share.
+      // A dust redemption pays no USDC (rounds to zero) but still burns the share.
       const [heD, huD] = await well.holdings();
       const supplyD = await well.totalSupply();
       const eD = await equity.balanceOf(ctx.alice);
-      const uD = await ctx.usdg.balanceOf(ctx.alice);
+      const uD = await ctx.usdc.balanceOf(ctx.alice);
       const s0 = await well.balanceOf(ctx.alice);
       await well.connect(ctx.alice).redeemInKind(1n, ctx.alice.address, ctx.alice.address, 0, 0);
       expect(await well.balanceOf(ctx.alice)).to.equal(s0 - 1n);
-      expect(await ctx.usdg.balanceOf(ctx.alice)).to.equal(uD);
+      expect(await ctx.usdc.balanceOf(ctx.alice)).to.equal(uD);
       expect(huD / supplyD).to.equal(0);
       expect((await equity.balanceOf(ctx.alice)) - eD).to.be.lte(heD / supplyD);
 
       // An odd share count: outputs never exceed the exact pro-rata amount.
       const e0 = await equity.balanceOf(ctx.alice);
-      const u0 = await ctx.usdg.balanceOf(ctx.alice);
+      const u0 = await ctx.usdc.balanceOf(ctx.alice);
       const [heB, huB] = await well.holdings();
       const supply = await well.totalSupply();
       const odd = (await well.balanceOf(ctx.alice)) - 12345n;
       await well.connect(ctx.alice).redeemInKind(odd, ctx.alice.address, ctx.alice.address, 0, 0);
       const gotE = (await equity.balanceOf(ctx.alice)) - e0;
-      const gotU = (await ctx.usdg.balanceOf(ctx.alice)) - u0;
+      const gotU = (await ctx.usdc.balanceOf(ctx.alice)) - u0;
       expect(gotE).to.be.lte((heB * odd) / supply);
       expect(gotU).to.be.lte((huB * odd) / supply);
       expect(gotE).to.be.gte((heB * odd) / supply - 2n);
@@ -444,15 +444,15 @@ describe("Well (extra coverage)", function () {
     it("works while the price is stale and while paused, harvesting first", async function () {
       const ctx = await loadFixture(baseFixture);
       const { well, position } = ctx.amd;
-      await sink(ctx, well, ctx.alice, USDG(1_000));
-      await position.accrueFees(0, USDG(100));
+      await sink(ctx, well, ctx.alice, USDC(1_000));
+      await position.accrueFees(0, USDC(100));
       await well.connect(ctx.guardian).pause();
       await ctx.amd.feed.set(FEED(150), 1, 1);
       expect(await well.priceFresh()).to.equal(false);
-      const before = await ctx.usdg.balanceOf(ctx.alice);
+      const before = await ctx.usdc.balanceOf(ctx.alice);
       await well.connect(ctx.alice).redeemInKind(await well.balanceOf(ctx.alice), ctx.alice.address, ctx.alice.address, 0, 0);
-      expect((await ctx.usdg.balanceOf(ctx.alice)) - before).to.equal(USDG(1_070));
-      expect(await ctx.usdg.balanceOf(ctx.feeRouter)).to.equal(USDG(30));
+      expect((await ctx.usdc.balanceOf(ctx.alice)) - before).to.equal(USDC(1_070));
+      expect(await ctx.usdc.balanceOf(ctx.feeRouter)).to.equal(USDC(30));
     });
   });
 });

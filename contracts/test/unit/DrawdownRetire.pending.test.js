@@ -2,7 +2,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, baseFixture } = require("./fixtures");
+const { USDC, baseFixture } = require("./fixtures");
 
 describe("DrawdownRetire deployed before $WELL", function () {
   async function pending() {
@@ -17,8 +17,8 @@ describe("DrawdownRetire deployed before $WELL", function () {
       0,
       setter.address,
     ]);
-    await drawdown.connect(ctx.admin).setInputLimit(ctx.usdg, USDG(1_000));
-    await ctx.usdg.mint(drawdown, USDG(500)); // fees routed in before $WELL exists
+    await drawdown.connect(ctx.admin).setInputLimit(ctx.usdc, USDC(1_000));
+    await ctx.usdc.mint(drawdown, USDC(500)); // fees routed in before $WELL exists
     return { ...ctx, drawdown, setter };
   }
 
@@ -43,15 +43,15 @@ describe("DrawdownRetire deployed before $WELL", function () {
       ]);
       expect(await d.wellToken()).to.equal(ctx.wellToken.target);
       expect(await d.wellTokenSetter()).to.equal(ethers.ZeroAddress);
-      await expect(d.connect(ctx.alice).setWellToken(ctx.usdg)).to.be.revertedWithCustomError(d, "Unauthorized");
+      await expect(d.connect(ctx.alice).setWellToken(ctx.usdc)).to.be.revertedWithCustomError(d, "Unauthorized");
     });
   });
 
   describe("before the token is set", function () {
     it("holds fees and refuses to draw down", async function () {
-      const { drawdown, keeper, usdg } = await loadFixture(pending);
-      await expect(drawdown.connect(keeper).drawdown(usdg, USDG(100), 1n, "0x")).to.be.revertedWithCustomError(drawdown, "WellTokenUnset");
-      expect(await usdg.balanceOf(drawdown)).to.equal(USDG(500));
+      const { drawdown, keeper, usdc } = await loadFixture(pending);
+      await expect(drawdown.connect(keeper).drawdown(usdc, USDC(100), 1n, "0x")).to.be.revertedWithCustomError(drawdown, "WellTokenUnset");
+      expect(await usdc.balanceOf(drawdown)).to.equal(USDC(500));
     });
 
     it("treats retireHeld as a no-op", async function () {
@@ -75,22 +75,22 @@ describe("DrawdownRetire deployed before $WELL", function () {
     });
 
     it("sets the token once and can never change it", async function () {
-      const { drawdown, setter, wellToken, usdg } = await loadFixture(pending);
+      const { drawdown, setter, wellToken, usdc } = await loadFixture(pending);
       await expect(drawdown.connect(setter).setWellToken(wellToken)).to.emit(drawdown, "WellTokenSet").withArgs(wellToken.target);
       expect(await drawdown.wellToken()).to.equal(wellToken.target);
-      await expect(drawdown.connect(setter).setWellToken(usdg)).to.be.revertedWithCustomError(drawdown, "WellTokenAlreadySet");
+      await expect(drawdown.connect(setter).setWellToken(usdc)).to.be.revertedWithCustomError(drawdown, "WellTokenAlreadySet");
       await expect(drawdown.connect(setter).setWellToken(wellToken)).to.be.revertedWithCustomError(drawdown, "WellTokenAlreadySet");
     });
 
     it("then spends the fees that waited and burns the $WELL", async function () {
-      const { drawdown, setter, keeper, wellToken, usdg } = await loadFixture(pending);
+      const { drawdown, setter, keeper, wellToken, usdc } = await loadFixture(pending);
       await drawdown.connect(setter).setWellToken(wellToken);
       const supply = await wellToken.totalSupply();
-      await expect(drawdown.connect(keeper).drawdown(usdg, USDG(500), 1n, "0x")).to.emit(drawdown, "Retired");
+      await expect(drawdown.connect(keeper).drawdown(usdc, USDC(500), 1n, "0x")).to.emit(drawdown, "Retired");
       const retired = await drawdown.totalRetired();
       expect(retired).to.be.gt(0n);
       expect(await wellToken.totalSupply()).to.equal(supply - retired);
-      expect(await usdg.balanceOf(drawdown)).to.equal(0n);
+      expect(await usdc.balanceOf(drawdown)).to.equal(0n);
     });
   });
 });

@@ -9,7 +9,7 @@ export default function WellsPage() {
           <h1>Wells</h1>
           <p className="muted">
             One per tokenized stock. Each has its own cap, range and risk limits. Deposits open while NYSE is open and
-            Chainlink prices are fresh; withdrawals are open at any time.
+            oracle prices are fresh; withdrawals are open at any time.
           </p>
         </div>
         <MarketChip />

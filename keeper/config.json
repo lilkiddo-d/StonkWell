@@ -11,8 +11,8 @@
     "enabled": true,
     "halfWidthTicks": 1200,
     "edgeThresholdPct": 15,
-    "minSwapUsdg": "5",
-    "minIdleUsdg": "10",
+    "minSwapUsdc": "5",
+    "minIdleUsdc": "10",
     "maxIdlePct": 25,
     "routes": {}
   },
@@ -20,7 +20,7 @@
   "harvest": {
     "enabled": true,
     "intervalSeconds": 21600,
-    "minFeesUsdg": "0"
+    "minFeesUsdc": "0"
   },
 
   "feeRouter": {
@@ -30,7 +30,7 @@
   "drawdown": {
     "enabled": true,
     "slippageBps": 200,
-    "defaultRoute": ["IN", "USDG", "ETH", "WELL"],
+    "defaultRoute": ["IN", "USDC", "HYPE", "WELL"],
     "routes": {}
   },
 

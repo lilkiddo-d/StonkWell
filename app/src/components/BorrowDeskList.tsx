@@ -11,7 +11,7 @@ export function BorrowDeskList() {
   return (
     <div className="stack">
       {lines.map(([ticker, desk]) => (
-        <CreditLine key={ticker} ticker={ticker} desk={desk} well={deployment.wells[ticker].well} usdg={deployment.usdg} />
+        <CreditLine key={ticker} ticker={ticker} desk={desk} well={deployment.wells[ticker].well} usdc={deployment.usdc} />
       ))}
     </div>
   );

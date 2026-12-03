@@ -75,28 +75,28 @@ async function harvest(ctx, w, state) {
   try {
     // Read through the provider: a signer-backed contract refuses a `from` other than the signer.
     const [e, u] = await w.position.connect(ctx.provider).collectFees.staticCall({ from: w.well.target });
-    fees = { equityFees: e, usdgFees: u };
+    fees = { equityFees: e, usdcFees: u };
   } catch (e) {
     log.debug("pending fee simulation failed; harvesting unconditionally", { reason: reason(e) });
   }
-  if (fees && fees.equityFees === 0n && fees.usdgFees === 0n) {
+  if (fees && fees.equityFees === 0n && fees.usdcFees === 0n) {
     log.info("no pending fees");
     state.lastHarvest = Date.now();
     return;
   }
-  const minFees = ethers.parseUnits(String(ctx.cfg.harvest.minFeesUsdg || "0"), 6);
+  const minFees = ethers.parseUnits(String(ctx.cfg.harvest.minFeesUsdc || "0"), 6);
   if (fees && minFees > 0n) {
-    let value = fees.usdgFees;
-    if (fees.equityFees > 0n && (await w.oracle.isFresh(w.equity))) value += await w.oracle.usdgValue(w.equity, fees.equityFees);
+    let value = fees.usdcFees;
+    if (fees.equityFees > 0n && (await w.oracle.isFresh(w.equity))) value += await w.oracle.usdcValue(w.equity, fees.equityFees);
     if (value < minFees) {
-      log.info("pending fees below minFeesUsdg, waiting", { valueUsdg: ethers.formatUnits(value, 6) });
+      log.info("pending fees below minFeesUsdc, waiting", { valueUsdc: ethers.formatUnits(value, 6) });
       return;
     }
   }
   const r = await exec(ctx, log, w.well, "harvest", [], "harvest");
   if (r.ok) {
     state.lastHarvest = Date.now();
-    if (fees) log.info("harvested", { equityFees: fees.equityFees, usdgFees: fees.usdgFees, dryRun: !!r.simulated });
+    if (fees) log.info("harvested", { equityFees: fees.equityFees, usdcFees: fees.usdcFees, dryRun: !!r.simulated });
   }
 }
 
@@ -123,8 +123,8 @@ async function rebalance(ctx, w) {
     w.position.tickLower(),
     w.position.tickUpper(),
     w.well.maxPoolDeviationBps(),
-    w.oracle.usdgValue(w.equity, w.equityUnit),
-    w.position.spotUsdgValue(w.equityUnit),
+    w.oracle.usdcValue(w.equity, w.equityUnit),
+    w.position.spotUsdcValue(w.equityUnit),
   ]);
   // Well._checkPool: |spot - fair| * 10000 <= fair * maxPoolDeviationBps, or the call reverts.
   const diff = spot > fair ? spot - fair : fair - spot;
@@ -142,7 +142,7 @@ async function rebalance(ctx, w) {
   const [[heldE, heldU], idleE, idleU] = await Promise.all([
     w.well.holdings(),
     new ethers.Contract(w.equity, abis.ERC20, ctx.provider).balanceOf(w.well.target),
-    new ethers.Contract(ctx.dep.usdg, abis.ERC20, ctx.provider).balanceOf(w.well.target),
+    new ethers.Contract(ctx.dep.usdc, abis.ERC20, ctx.provider).balanceOf(w.well.target),
   ]);
   const plan = planRebalance({
     cfg,
@@ -169,27 +169,27 @@ async function rebalance(ctx, w) {
     log.warn(`${plan.note}; skipping`, status);
     return false;
   }
-  const { target, sellUsdg, amount, swapValue, why } = plan;
+  const { target, sellUsdc, amount, swapValue, why } = plan;
 
-  // A configured rebalance route is written USDG -> ... -> equity and reversed for equity sales.
+  // A configured rebalance route is written USDC -> ... -> equity and reversed for equity sales.
   const spec = cfg.routes[w.ticker];
   const route =
     Array.isArray(spec) && spec.length && amount !== 0n
-      ? sellUsdg
-        ? encodeRoute(ctx, spec, ctx.dep.usdg, w.equity)
-        : encodeRoute(ctx, [...spec].reverse(), w.equity, ctx.dep.usdg)
+      ? sellUsdc
+        ? encodeRoute(ctx, spec, ctx.dep.usdc, w.equity)
+        : encodeRoute(ctx, [...spec].reverse(), w.equity, ctx.dep.usdc)
       : "0x";
   log.info(`rebalancing: ${why}`, {
     ...status,
     newRange: `[${target.lower},${target.upper}]`,
-    swap: amount === 0n ? "none" : `${sellUsdg ? "USDG->equity" : "equity->USDG"} ${amount}`,
-    swapValueUsdg: ethers.formatUnits(swapValue, 6),
+    swap: amount === 0n ? "none" : `${sellUsdc ? "USDC->equity" : "equity->USDC"} ${amount}`,
+    swapValueUsdc: ethers.formatUnits(swapValue, 6),
   });
 
   // The swap must clear Well.maxSwapLossBps against the oracle; if the full size fails, try smaller.
   const sizes = [...new Set([amount, amount / 2n, amount / 4n, 0n].map(String))].map(BigInt);
   for (const size of sizes) {
-    const args = [target.lower, target.upper, sellUsdg, size, route];
+    const args = [target.lower, target.upper, sellUsdc, size, route];
     try {
       await w.well.rebalance.staticCall(...args, { from: ctx.keeper });
     } catch (e) {

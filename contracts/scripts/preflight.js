@@ -1,15 +1,18 @@
 // Read-only launch checks. Sends nothing and never needs a private key.
 // Usage: node scripts/preflight.js
 // Env: ADMIN_MULTISIG, GUARDIAN_MULTISIG, KEEPER_ADDRESS, TREASURY_MULTISIG, WELL_TOKEN_ADDRESS (optional),
-//      DEPLOYER_ADDRESS (optional, for the gas balance check), ROBINHOOD_RPC_URL (optional).
+//      DEPLOYER_ADDRESS (optional, for the gas balance check), ELYSIUM_RPC_URL (optional).
 // Exits 1 if any check fails, so a launch script can stop before deploying.
 const { ethers } = require("ethers");
-const config = require("../config/robinhood.json");
-const pools = require("../config/robinhood.pools.json");
+const config = require("../config/elysium.json");
+const fs = require("fs");
+const path = require("path");
+const POOLS_FILE = path.join(__dirname, "..", "config", "elysium.pools.json");
+const pools = fs.existsSync(POOLS_FILE) ? require(POOLS_FILE) : {};
 
-const RPC = process.env.ROBINHOOD_RPC_URL || config.network.rpcUrl;
+const RPC = process.env.ELYSIUM_RPC_URL || config.network.rpcUrl;
 const MAX_POOL_DEVIATION_BPS = 200; // Well.maxPoolDeviationBps at deployment
-const MIN_DEPLOYER_ETH = ethers.parseEther(process.env.MIN_DEPLOYER_ETH || "0.01");
+const MIN_DEPLOYER_HYPE = ethers.parseEther(process.env.MIN_DEPLOYER_HYPE || "0.5");
 const FEED_ABI = ["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)", "function decimals() view returns (uint8)"];
 
 let failed = 0;
@@ -37,7 +40,7 @@ async function main() {
 
   console.log("Network");
   const chainId = await withRetry(() => provider.send("eth_chainId", []));
-  if (BigInt(chainId) === BigInt(config.network.chainId)) ok(`chainId ${BigInt(chainId)} (Robinhood Chain)`);
+  if (BigInt(chainId) === BigInt(config.network.chainId)) ok(`chainId ${BigInt(chainId)} (Elysium)`);
   else fail(`chainId ${BigInt(chainId)}, expected ${config.network.chainId}`);
 
   console.log("Roles");
@@ -63,16 +66,16 @@ async function main() {
     if (!ethers.isAddress(d)) fail("DEPLOYER_ADDRESS is not an address");
     else {
       const bal = await withRetry(() => provider.getBalance(d));
-      const msg = `${ethers.getAddress(d)} holds ${ethers.formatEther(bal)} ETH`;
-      if (bal >= MIN_DEPLOYER_ETH) ok(msg);
-      else fail(`${msg}, needs at least ${ethers.formatEther(MIN_DEPLOYER_ETH)} for gas`);
+      const msg = `${ethers.getAddress(d)} holds ${ethers.formatEther(bal)} HYPE`;
+      if (bal >= MIN_DEPLOYER_HYPE) ok(msg);
+      else fail(`${msg}, needs at least ${ethers.formatEther(MIN_DEPLOYER_HYPE)} HYPE for gas`);
       if (Object.values(roles).includes(ethers.getAddress(d))) warn("the deployer is also one of the role addresses");
     }
   }
 
   console.log("$WELL");
   const w = process.env.WELL_TOKEN_ADDRESS;
-  if (!w) ok("no $WELL yet: deploying first; plug it in after the Pons launch with set-token.ps1");
+  if (!w) ok("no $WELL yet: deploying first; plug it in after the $WELL launch with set-token.ps1");
   else if (!ethers.isAddress(w)) fail("WELL_TOKEN_ADDRESS is not an address");
   else {
     const t = new ethers.Contract(w, ["function symbol() view returns (string)", "function decimals() view returns (uint8)", "function totalSupply() view returns (uint256)", "function burn(uint256)"], provider);
@@ -91,27 +94,33 @@ async function main() {
   }
 
   console.log("Prices and pools (launch Wells)");
-  const usdgFeed = new ethers.Contract(config.chainlink.usdgUsdFeed, FEED_ABI, provider);
-  const [, usdgAnswer, , usdgUpdated] = await withRetry(() => usdgFeed.latestRoundData());
-  const usdgAge = now - usdgUpdated;
-  if (usdgAge <= BigInt(config.chainlink.usdgMaxAge) && usdgAnswer > 0n) ok(`USDG/USD fresh (${usdgAge}s old)`);
-  else fail(`USDG/USD stale or invalid (${usdgAge}s old)`);
+  if (!config.priceFeeds.usdcUsdFeed || config.launch.wells.length === 0) {
+    fail("no stock tokens or price feeds configured yet: Elysium does not have them live (fill in config/elysium.json when it does)");
+    console.log(`
+${failed} check(s) failed. Fix them before deploying.`);
+    process.exit(1);
+  }
+  const usdcFeed = new ethers.Contract(config.priceFeeds.usdcUsdFeed, FEED_ABI, provider);
+  const [, usdcAnswer, , usdcUpdated] = await withRetry(() => usdcFeed.latestRoundData());
+  const usdcAge = now - usdcUpdated;
+  if (usdcAge <= BigInt(config.priceFeeds.usdcMaxAge) && usdcAnswer > 0n) ok(`USDC/USD fresh (${usdcAge}s old)`);
+  else fail(`USDC/USD stale or invalid (${usdcAge}s old)`);
 
   for (const ticker of config.launch.wells) {
     const t = config.equityTokens[ticker];
     const p = pools[ticker];
-    const feed = new ethers.Contract(t.chainlinkFeed, FEED_ABI, provider);
+    const feed = new ethers.Contract(t.priceFeed, FEED_ABI, provider);
     const [, answer, , updated] = await withRetry(() => feed.latestRoundData());
     const age = now - updated;
-    const fresh = age <= BigInt(config.chainlink.equityMaxAge) && answer > 0n;
+    const fresh = age <= BigInt(config.priceFeeds.equityMaxAge) && answer > 0n;
     const pool = p && p.pool;
     if (!pool || !pool.liquidity || BigInt(pool.liquidity) === 0n) {
-      fail(`${ticker}: no liquid hookless pool in config/robinhood.pools.json (run: node scripts/probe-pools.js)`);
+      fail(`${ticker}: no liquid hookless pool in config/elysium.pools.json (run: node scripts/probe-pools.js)`);
       continue;
     }
     // Snapshot from the last probe-pools run (the launch script runs it just before this).
     const dev = Math.abs(Number(pool.offBps ?? NaN));
-    const devMsg = Number.isFinite(dev) ? `pool ${dev}bps from Chainlink at ${p.updatedAt}` : "pool deviation unknown";
+    const devMsg = Number.isFinite(dev) ? `pool ${dev}bps from the price feed at ${p.updatedAt}` : "pool deviation unknown";
     if (!fresh) warn(`${ticker}: price ${age}s old (market closed?). Deposits stay closed until it updates. ${devMsg}`);
     else if (Number.isFinite(dev) && dev > MAX_POOL_DEVIATION_BPS) fail(`${ticker}: ${devMsg}, over the ${MAX_POOL_DEVIATION_BPS}bps limit`);
     else ok(`${ticker}: price fresh, ${devMsg}, fee ${pool.fee}/${pool.tickSpacing}`);

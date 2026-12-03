@@ -54,7 +54,7 @@ export function ConnectButton() {
     </button>
   ) : !supported ? (
     <button className="btn btn-warn" disabled={switching} onClick={switchNetwork}>
-      {switching ? "Check your wallet…" : "Switch to Robinhood Chain"}
+      {switching ? "Check your wallet…" : "Switch to Elysium"}
     </button>
   ) : (
     <button className="btn" onClick={() => disconnect()} title="Disconnect">
@@ -109,7 +109,7 @@ function explain(e: unknown, action: "connect" | "switch") {
   }
   if (code === -32002) return "Your wallet already has a request open. Open the wallet and finish or dismiss it.";
   if (action === "switch") {
-    return "Couldn't switch networks. Add Robinhood Chain in your wallet (chain ID 4663, RPC https://rpc.mainnet.chain.robinhood.com), then try again.";
+    return "Couldn't switch networks. Add Elysium in your wallet (chain ID 99901, RPC https://rpc.elysium.kinetiq.xyz, gas token HYPE), then try again.";
   }
   return err.shortMessage || err.message || "Couldn't connect to your wallet.";
 }

@@ -7,7 +7,7 @@ export const wellAbi = [
         "components": [
           {
             "internalType": "contract IERC20",
-            "name": "usdg",
+            "name": "usdc",
             "type": "address"
           },
           {
@@ -401,7 +401,7 @@ export const wellAbi = [
       {
         "indexed": false,
         "internalType": "uint256",
-        "name": "usdgFees",
+        "name": "usdcFees",
         "type": "uint256"
       },
       {
@@ -413,7 +413,7 @@ export const wellAbi = [
       {
         "indexed": false,
         "internalType": "uint256",
-        "name": "protocolUsdg",
+        "name": "protocolUsdc",
         "type": "uint256"
       }
     ],
@@ -520,7 +520,7 @@ export const wellAbi = [
       {
         "indexed": false,
         "internalType": "uint256",
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256"
       }
     ],
@@ -1020,7 +1020,7 @@ export const wellAbi = [
   },
   {
     "inputs": [],
-    "name": "grossUsdgFees",
+    "name": "grossUsdcFees",
     "outputs": [
       {
         "internalType": "uint256",
@@ -1086,7 +1086,7 @@ export const wellAbi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256"
       }
     ],
@@ -1407,7 +1407,7 @@ export const wellAbi = [
       },
       {
         "internalType": "bool",
-        "name": "sellUsdg",
+        "name": "sellUsdc",
         "type": "bool"
       },
       {
@@ -1479,7 +1479,7 @@ export const wellAbi = [
       },
       {
         "internalType": "uint256",
-        "name": "minUsdg",
+        "name": "minUsdc",
         "type": "uint256"
       }
     ],
@@ -1492,7 +1492,7 @@ export const wellAbi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256"
       }
     ],
@@ -3834,7 +3834,7 @@ export const basketProgramAbi = [
     "inputs": [
       {
         "internalType": "contract IERC20",
-        "name": "usdg",
+        "name": "usdc",
         "type": "address"
       },
       {
@@ -4272,7 +4272,7 @@ export const basketProgramAbi = [
       {
         "indexed": false,
         "internalType": "uint256",
-        "name": "usdg",
+        "name": "usdc",
         "type": "uint256"
       }
     ],
@@ -5129,7 +5129,7 @@ export const basketProgramAbi = [
     "outputs": [
       {
         "internalType": "uint256",
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256"
       }
     ],
@@ -7098,17 +7098,17 @@ export const wellOracleAbi = [
       },
       {
         "internalType": "contract AggregatorV3Interface",
-        "name": "usdgFeed_",
+        "name": "usdcFeed_",
         "type": "address"
       },
       {
         "internalType": "uint32",
-        "name": "usdgMaxAge_",
+        "name": "usdcMaxAge_",
         "type": "uint32"
       },
       {
         "internalType": "uint8",
-        "name": "usdgDecimals_",
+        "name": "usdcDecimals_",
         "type": "uint8"
       }
     ],
@@ -7300,11 +7300,11 @@ export const wellOracleAbi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256"
       }
     ],
-    "name": "fromUsdgValue",
+    "name": "fromUsdcValue",
     "outputs": [
       {
         "internalType": "uint256",
@@ -7431,7 +7431,7 @@ export const wellOracleAbi = [
   },
   {
     "inputs": [],
-    "name": "usdgDecimals",
+    "name": "usdcDecimals",
     "outputs": [
       {
         "internalType": "uint8",
@@ -7444,7 +7444,7 @@ export const wellOracleAbi = [
   },
   {
     "inputs": [],
-    "name": "usdgFeed",
+    "name": "usdcFeed",
     "outputs": [
       {
         "internalType": "contract AggregatorV3Interface",
@@ -7457,7 +7457,7 @@ export const wellOracleAbi = [
   },
   {
     "inputs": [],
-    "name": "usdgMaxAge",
+    "name": "usdcMaxAge",
     "outputs": [
       {
         "internalType": "uint32",
@@ -7481,7 +7481,7 @@ export const wellOracleAbi = [
         "type": "uint256"
       }
     ],
-    "name": "usdgValue",
+    "name": "usdcValue",
     "outputs": [
       {
         "internalType": "uint256",
@@ -7556,7 +7556,7 @@ export const wellPositionV4Abi = [
       },
       {
         "internalType": "contract IERC20",
-        "name": "usdg_",
+        "name": "usdc_",
         "type": "address"
       }
     ],
@@ -7629,7 +7629,7 @@ export const wellPositionV4Abi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256"
       }
     ],
@@ -7660,7 +7660,7 @@ export const wellPositionV4Abi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgFees",
+        "name": "usdcFees",
         "type": "uint256"
       }
     ],
@@ -7728,7 +7728,7 @@ export const wellPositionV4Abi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256"
       }
     ],
@@ -7853,7 +7853,7 @@ export const wellPositionV4Abi = [
         "type": "uint256"
       }
     ],
-    "name": "spotUsdgValue",
+    "name": "spotUsdcValue",
     "outputs": [
       {
         "internalType": "uint256",
@@ -7905,7 +7905,7 @@ export const wellPositionV4Abi = [
   },
   {
     "inputs": [],
-    "name": "usdg",
+    "name": "usdc",
     "outputs": [
       {
         "internalType": "contract IERC20",
@@ -7951,7 +7951,7 @@ export const wellPositionV4Abi = [
       },
       {
         "internalType": "uint256",
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256"
       }
     ],

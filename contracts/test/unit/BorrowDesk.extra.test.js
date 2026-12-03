@@ -1,7 +1,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, FEED, WAD, baseFixture, sink } = require("./fixtures");
+const { USDC, FEED, WAD, baseFixture, sink } = require("./fixtures");
 
 const YEAR = 365n * 24n * 3600n;
 const BPS = 10_000n;
@@ -33,8 +33,8 @@ function deskArgs(ctx, o = {}) {
     o.guardian ?? ctx.guardian.address,
     o.risk ?? RISK,
     o.rates ?? RATES,
-    o.supplyCap ?? USDG(1_000_000),
-    o.borrowCap ?? USDG(1_000_000),
+    o.supplyCap ?? USDC(1_000_000),
+    o.borrowCap ?? USDC(1_000_000),
     "Stonkwell AMD Credit Line",
     "clAMD",
   ];
@@ -45,16 +45,16 @@ async function deployDesk(ctx, o) {
 }
 
 async function lend(ctx, desk, user, amount) {
-  await ctx.usdg.connect(user).approve(desk, amount);
+  await ctx.usdc.connect(user).approve(desk, amount);
   await desk.connect(user).deposit(amount, user.address);
 }
 
-/** Alice sinks 10k USDG into the AMD Well; the keeper moves half (or all) of it into AMD. */
+/** Alice sinks 10k USDC into the AMD Well; the keeper moves half (or all) of it into AMD. */
 async function makeCollateral(ctx, allEquity = false) {
   const { well } = ctx.amd;
-  await sink(ctx, well, ctx.alice, USDG(10_000));
-  await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(5_000), "0x");
-  if (allEquity) await well.connect(ctx.keeper).rebalance(-600, 600, true, USDG(5_000), "0x");
+  await sink(ctx, well, ctx.alice, USDC(10_000));
+  await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(5_000), "0x");
+  if (allEquity) await well.connect(ctx.keeper).rebalance(-600, 600, true, USDC(5_000), "0x");
   return well.balanceOf(ctx.alice);
 }
 
@@ -65,7 +65,7 @@ async function pledge(ctx, desk, user, shares) {
 
 /** Refreshes both Chainlink feeds (e.g. after a long time jump). */
 async function refreshPrice(ctx, price) {
-  await ctx.usdgFeed.setAnswer(FEED(1));
+  await ctx.usdcFeed.setAnswer(FEED(1));
   await ctx.amd.feed.setAnswer(FEED(price));
 }
 
@@ -90,7 +90,7 @@ async function emptyDeskFixture() {
 async function deskFixture() {
   const ctx = await baseFixture();
   const desk = await deployDesk(ctx);
-  await lend(ctx, desk, ctx.bob, USDG(50_000));
+  await lend(ctx, desk, ctx.bob, USDC(50_000));
   const shares = await makeCollateral(ctx);
   await pledge(ctx, desk, ctx.alice, shares);
   return { ...ctx, desk, shares };
@@ -100,7 +100,7 @@ async function deskFixture() {
 async function exactFixture() {
   const ctx = await baseFixture();
   const desk = await deployDesk(ctx, { rates: ZERO_RATES, risk: { ...RISK, closeFactorBps: 10000 } });
-  await lend(ctx, desk, ctx.bob, USDG(50_000));
+  await lend(ctx, desk, ctx.bob, USDC(50_000));
   const shares = await makeCollateral(ctx, true);
   const pledged = (shares * 9n) / 10n;
   await pledge(ctx, desk, ctx.alice, pledged);
@@ -111,10 +111,10 @@ async function exactFixture() {
 async function insolventFixture() {
   const ctx = await baseFixture();
   const desk = await deployDesk(ctx);
-  await lend(ctx, desk, ctx.bob, USDG(3_000));
+  await lend(ctx, desk, ctx.bob, USDC(3_000));
   const shares = await makeCollateral(ctx, true);
   await pledge(ctx, desk, ctx.alice, shares);
-  await desk.connect(ctx.alice).borrow(USDG(3_000), ctx.alice.address);
+  await desk.connect(ctx.alice).borrow(USDC(3_000), ctx.alice.address);
   return { ...ctx, desk, shares };
 }
 
@@ -123,8 +123,8 @@ async function insolventFixture() {
 describe("BorrowDesk (extra)", function () {
   describe("constructor", function () {
     it("stores configuration, roles and ERC-4626 metadata", async function () {
-      const { desk, usdg, amd, feeRouter, admin, guardian } = await loadFixture(emptyDeskFixture);
-      expect(await desk.asset()).to.equal(await usdg.getAddress());
+      const { desk, usdc, amd, feeRouter, admin, guardian } = await loadFixture(emptyDeskFixture);
+      expect(await desk.asset()).to.equal(await usdc.getAddress());
       expect(await desk.well()).to.equal(await amd.well.getAddress());
       expect(await desk.feeRouter()).to.equal(await feeRouter.getAddress());
       expect(await desk.decimals()).to.equal(12n);
@@ -132,8 +132,8 @@ describe("BorrowDesk (extra)", function () {
       expect(await desk.hasRole(await desk.GUARDIAN_ROLE(), guardian.address)).to.equal(true);
       expect(await desk.hasRole(await desk.GUARDIAN_ROLE(), admin.address)).to.equal(false);
       expect(await desk.borrowIndex()).to.equal(WAD);
-      expect(await desk.supplyCap()).to.equal(USDG(1_000_000));
-      expect(await desk.borrowCap()).to.equal(USDG(1_000_000));
+      expect(await desk.supplyCap()).to.equal(USDC(1_000_000));
+      expect(await desk.borrowCap()).to.equal(USDC(1_000_000));
       const r = await desk.risk();
       expect(r.ltvBps).to.equal(5000n);
       expect(r.reserveFactorBps).to.equal(1000n);
@@ -254,51 +254,51 @@ describe("BorrowDesk (extra)", function () {
 
     it("accrues interest at the old rate before a parameter change", async function () {
       const { desk, admin, alice } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await time.increase(YEAR);
       await desk.connect(admin).setRateModel({ ...RATES, baseRatePerYear: ethers.parseEther("0.5") });
       expect(await desk.lastAccrual()).to.equal(await time.latest());
       // 3% (old model at 8% utilization) for one year
-      expect(await desk.totalDebt()).to.be.closeTo(USDG(4_120), USDG(0.01));
+      expect(await desk.totalDebt()).to.be.closeTo(USDC(4_120), USDC(0.01));
       await time.increase(YEAR);
       await desk.connect(admin).setRiskParams(RISK);
       expect(await desk.lastAccrual()).to.equal(await time.latest());
-      expect(await desk.totalDebt()).to.be.gt(USDG(4_120) + USDG(1_000)); // now > 50%/yr
+      expect(await desk.totalDebt()).to.be.gt(USDC(4_120) + USDC(1_000)); // now > 50%/yr
     });
 
     it("only the admin can set caps (up or down)", async function () {
       const { desk, admin, guardian } = await loadFixture(emptyDeskFixture);
-      await expect(desk.connect(guardian).setCaps(USDG(2_000_000), USDG(2_000_000))).to.be.revertedWithCustomError(
+      await expect(desk.connect(guardian).setCaps(USDC(2_000_000), USDC(2_000_000))).to.be.revertedWithCustomError(
         desk,
         "AccessControlUnauthorizedAccount"
       );
-      await expect(desk.connect(admin).setCaps(USDG(2_000_000), USDG(3)))
+      await expect(desk.connect(admin).setCaps(USDC(2_000_000), USDC(3)))
         .to.emit(desk, "CapsSet")
-        .withArgs(USDG(2_000_000), USDG(3));
-      expect(await desk.supplyCap()).to.equal(USDG(2_000_000));
-      expect(await desk.borrowCap()).to.equal(USDG(3));
+        .withArgs(USDC(2_000_000), USDC(3));
+      expect(await desk.supplyCap()).to.equal(USDC(2_000_000));
+      expect(await desk.borrowCap()).to.equal(USDC(3));
     });
 
     it("only the guardian can lower caps, and never raise them", async function () {
       const { desk, admin, guardian } = await loadFixture(emptyDeskFixture);
-      await expect(desk.connect(admin).lowerCaps(USDG(1), USDG(1)))
+      await expect(desk.connect(admin).lowerCaps(USDC(1), USDC(1)))
         .to.be.revertedWithCustomError(desk, "AccessControlUnauthorizedAccount")
         .withArgs(admin.address, await desk.GUARDIAN_ROLE());
-      await expect(desk.connect(guardian).lowerCaps(USDG(1_000_001), USDG(1))).to.be.revertedWithCustomError(
+      await expect(desk.connect(guardian).lowerCaps(USDC(1_000_001), USDC(1))).to.be.revertedWithCustomError(
         desk,
         "InvalidConfig"
       );
-      await expect(desk.connect(guardian).lowerCaps(USDG(1), USDG(1_000_001))).to.be.revertedWithCustomError(
+      await expect(desk.connect(guardian).lowerCaps(USDC(1), USDC(1_000_001))).to.be.revertedWithCustomError(
         desk,
         "InvalidConfig"
       );
       // equal is allowed
-      await expect(desk.connect(guardian).lowerCaps(USDG(1_000_000), USDG(1_000_000))).to.emit(desk, "CapsSet");
-      await expect(desk.connect(guardian).lowerCaps(USDG(500), USDG(100)))
+      await expect(desk.connect(guardian).lowerCaps(USDC(1_000_000), USDC(1_000_000))).to.emit(desk, "CapsSet");
+      await expect(desk.connect(guardian).lowerCaps(USDC(500), USDC(100)))
         .to.emit(desk, "CapsSet")
-        .withArgs(USDG(500), USDG(100));
-      expect(await desk.supplyCap()).to.equal(USDG(500));
-      expect(await desk.borrowCap()).to.equal(USDG(100));
+        .withArgs(USDC(500), USDC(100));
+      expect(await desk.supplyCap()).to.equal(USDC(500));
+      expect(await desk.borrowCap()).to.equal(USDC(100));
     });
   });
 
@@ -316,7 +316,7 @@ describe("BorrowDesk (extra)", function () {
 
     it("follows slope1 below the kink", async function () {
       const { desk, alice } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       const tol = ethers.parseEther("0.000001");
       expect(await desk.utilization()).to.be.closeTo(ethers.parseEther("0.08"), tol);
       // 2% + 0.08 * 10% / 0.8 = 3%
@@ -327,8 +327,8 @@ describe("BorrowDesk (extra)", function () {
 
     it("follows slope2 above the kink", async function () {
       const { desk, alice, bob } = await loadFixture(deskFixture);
-      await desk.connect(bob).withdraw(USDG(45_000), bob.address, bob.address);
-      await desk.connect(alice).borrow(USDG(4_500), alice.address);
+      await desk.connect(bob).withdraw(USDC(45_000), bob.address, bob.address);
+      await desk.connect(alice).borrow(USDC(4_500), alice.address);
       const tol = ethers.parseEther("0.000001");
       expect(await desk.utilization()).to.be.closeTo(ethers.parseEther("0.9"), tol);
       // 2% + 10% + (0.9 - 0.8) * 100% / 0.2 = 62%
@@ -337,41 +337,41 @@ describe("BorrowDesk (extra)", function () {
 
     it("accrues a year of interest into debt, the borrow index, lender assets and reserves", async function () {
       const { desk, alice } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await time.increase(YEAR);
       await desk.accrue();
-      const tol = USDG(0.01);
-      expect(await desk.totalDebt()).to.be.closeTo(USDG(4_120), tol);
-      expect(await desk.debtOf(alice)).to.be.closeTo(USDG(4_120), tol);
-      expect(await desk.reserves()).to.be.closeTo(USDG(12), tol);
-      expect(await desk.totalAssets()).to.be.closeTo(USDG(50_108), tol);
+      const tol = USDC(0.01);
+      expect(await desk.totalDebt()).to.be.closeTo(USDC(4_120), tol);
+      expect(await desk.debtOf(alice)).to.be.closeTo(USDC(4_120), tol);
+      expect(await desk.reserves()).to.be.closeTo(USDC(12), tol);
+      expect(await desk.totalAssets()).to.be.closeTo(USDC(50_108), tol);
       expect(await desk.borrowIndex()).to.be.closeTo(ethers.parseEther("1.03"), ethers.parseEther("0.000001"));
     });
 
     it("views project interest without a state change", async function () {
       const { desk, alice } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       const stored = await desk.totalDebt();
       await time.increase(YEAR);
       expect(await desk.totalDebt()).to.equal(stored);
-      expect(await desk.debtOf(alice)).to.be.closeTo(USDG(4_120), USDG(0.01));
-      expect(await desk.totalAssets()).to.be.closeTo(USDG(50_108), USDG(0.01));
+      expect(await desk.debtOf(alice)).to.be.closeTo(USDC(4_120), USDC(0.01));
+      expect(await desk.totalAssets()).to.be.closeTo(USDC(50_108), USDC(0.01));
     });
   });
 
   describe("lenders (ERC-4626)", function () {
     it("caps deposits at the supply cap", async function () {
       const ctx = await loadFixture(emptyDeskFixture);
-      const { desk, admin, carol, usdg } = ctx;
-      await desk.connect(admin).setCaps(USDG(1_000), USDG(1_000));
-      expect(await desk.maxDeposit(carol)).to.equal(USDG(1_000));
-      expect(await desk.maxMint(carol)).to.equal(USDG(1_000) * 10n ** 6n);
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
-      await expect(desk.connect(carol).deposit(USDG(1_001), carol.address)).to.be.revertedWithCustomError(
+      const { desk, admin, carol, usdc } = ctx;
+      await desk.connect(admin).setCaps(USDC(1_000), USDC(1_000));
+      expect(await desk.maxDeposit(carol)).to.equal(USDC(1_000));
+      expect(await desk.maxMint(carol)).to.equal(USDC(1_000) * 10n ** 6n);
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
+      await expect(desk.connect(carol).deposit(USDC(1_001), carol.address)).to.be.revertedWithCustomError(
         desk,
         "ERC4626ExceededMaxDeposit"
       );
-      await desk.connect(carol).deposit(USDG(1_000), carol.address);
+      await desk.connect(carol).deposit(USDC(1_000), carol.address);
       expect(await desk.maxDeposit(carol)).to.equal(0n);
       expect(await desk.maxMint(carol)).to.equal(0n);
       await expect(desk.connect(carol).deposit(1n, carol.address)).to.be.revertedWithCustomError(
@@ -382,18 +382,18 @@ describe("BorrowDesk (extra)", function () {
 
     it("reports no deposit room once supply exceeds a lowered cap", async function () {
       const { desk, guardian, carol } = await loadFixture(deskFixture);
-      await desk.connect(guardian).lowerCaps(USDG(10_000), USDG(10_000));
+      await desk.connect(guardian).lowerCaps(USDC(10_000), USDC(10_000));
       expect(await desk.maxDeposit(carol)).to.equal(0n);
     });
 
     it("mints lender shares and honours the cap for mint", async function () {
-      const { desk, carol, usdg } = await loadFixture(emptyDeskFixture);
-      const shares = USDG(100) * 10n ** 6n;
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
-      const before = await usdg.balanceOf(carol);
+      const { desk, carol, usdc } = await loadFixture(emptyDeskFixture);
+      const shares = USDC(100) * 10n ** 6n;
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
+      const before = await usdc.balanceOf(carol);
       await desk.connect(carol).mint(shares, carol.address);
       expect(await desk.balanceOf(carol)).to.equal(shares);
-      expect(before - (await usdg.balanceOf(carol))).to.equal(USDG(100));
+      expect(before - (await usdc.balanceOf(carol))).to.equal(USDC(100));
       const max = await desk.maxMint(carol);
       await expect(desk.connect(carol).mint(max + 1n, carol.address)).to.be.revertedWithCustomError(
         desk,
@@ -402,29 +402,29 @@ describe("BorrowDesk (extra)", function () {
     });
 
     it("blocks deposit and mint while paused but keeps withdraw and redeem open", async function () {
-      const { desk, guardian, bob, usdg } = await loadFixture(deskFixture);
+      const { desk, guardian, bob, usdc } = await loadFixture(deskFixture);
       await desk.connect(guardian).pause();
       expect(await desk.maxDeposit(bob)).to.equal(0n);
       expect(await desk.maxMint(bob)).to.equal(0n);
-      await usdg.connect(bob).approve(desk, ethers.MaxUint256);
-      await expect(desk.connect(bob).deposit(USDG(1), bob.address)).to.be.revertedWithCustomError(desk, "EnforcedPause");
+      await usdc.connect(bob).approve(desk, ethers.MaxUint256);
+      await expect(desk.connect(bob).deposit(USDC(1), bob.address)).to.be.revertedWithCustomError(desk, "EnforcedPause");
       await expect(desk.connect(bob).mint(10n ** 12n, bob.address)).to.be.revertedWithCustomError(
         desk,
         "EnforcedPause"
       );
-      await desk.connect(bob).withdraw(USDG(1_000), bob.address, bob.address);
+      await desk.connect(bob).withdraw(USDC(1_000), bob.address, bob.address);
       await desk.connect(bob).redeem(await desk.balanceOf(bob), bob.address, bob.address);
       expect(await desk.balanceOf(bob)).to.equal(0n);
     });
 
     it("limits withdraw and redeem to free cash while loans are out", async function () {
       const { desk, alice, bob } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
-      expect(await desk.maxWithdraw(bob)).to.equal(USDG(46_000));
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
+      expect(await desk.maxWithdraw(bob)).to.equal(USDC(46_000));
       const maxRedeem = await desk.maxRedeem(bob);
       expect(maxRedeem).to.be.lt(await desk.balanceOf(bob));
-      expect(await desk.convertToAssets(maxRedeem)).to.be.closeTo(USDG(46_000), USDG(0.01));
-      await expect(desk.connect(bob).withdraw(USDG(46_001), bob.address, bob.address)).to.be.revertedWithCustomError(
+      expect(await desk.convertToAssets(maxRedeem)).to.be.closeTo(USDC(46_000), USDC(0.01));
+      await expect(desk.connect(bob).withdraw(USDC(46_001), bob.address, bob.address)).to.be.revertedWithCustomError(
         desk,
         "ERC4626ExceededMaxWithdraw"
       );
@@ -433,31 +433,31 @@ describe("BorrowDesk (extra)", function () {
         "ERC4626ExceededMaxRedeem"
       );
       await desk.connect(bob).redeem(maxRedeem - maxRedeem / 1_000_000n, bob.address, bob.address);
-      expect(await desk.maxWithdraw(bob)).to.be.lte(USDG(0.1));
+      expect(await desk.maxWithdraw(bob)).to.be.lte(USDC(0.1));
     });
 
     it("limits a small lender by their own balance, not free cash", async function () {
       const ctx = await loadFixture(deskFixture);
-      await lend(ctx, ctx.desk, ctx.carol, USDG(100));
-      expect(await ctx.desk.maxWithdraw(ctx.carol)).to.be.closeTo(USDG(100), 1n);
+      await lend(ctx, ctx.desk, ctx.carol, USDC(100));
+      expect(await ctx.desk.maxWithdraw(ctx.carol)).to.be.closeTo(USDC(100), 1n);
       expect(await ctx.desk.maxRedeem(ctx.carol)).to.equal(await ctx.desk.balanceOf(ctx.carol));
     });
 
     it("lets lenders exit with interest once the loan is repaid, leaving reserves behind", async function () {
-      const { desk, alice, bob, usdg } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      const { desk, alice, bob, usdc } = await loadFixture(deskFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await time.increase(YEAR);
-      await usdg.connect(alice).approve(desk, ethers.MaxUint256);
+      await usdc.connect(alice).approve(desk, ethers.MaxUint256);
       await desk.connect(alice).repay(ethers.MaxUint256, alice.address);
       expect(await desk.totalDebt()).to.equal(0n);
 
-      const before = await usdg.balanceOf(bob);
+      const before = await usdc.balanceOf(bob);
       await desk.connect(bob).redeem(await desk.maxRedeem(bob), bob.address, bob.address);
-      const received = (await usdg.balanceOf(bob)) - before;
-      expect(received).to.be.closeTo(USDG(50_108), USDG(0.02));
+      const received = (await usdc.balanceOf(bob)) - before;
+      expect(received).to.be.closeTo(USDC(50_108), USDC(0.02));
       // what remains is (almost only) the reserves
-      expect(await desk.cash()).to.be.closeTo(await desk.reserves(), USDG(0.02));
-      expect(await desk.maxWithdraw(bob)).to.be.lte(USDG(0.02));
+      expect(await desk.cash()).to.be.closeTo(await desk.reserves(), USDC(0.02));
+      expect(await desk.maxWithdraw(bob)).to.be.lte(USDC(0.02));
     });
   });
 
@@ -486,7 +486,7 @@ describe("BorrowDesk (extra)", function () {
     it("values collateral with the Well price and reports max health with no debt", async function () {
       const { desk, alice, carol, amd, shares } = await loadFixture(deskFixture);
       expect(await desk.collateralValue(alice)).to.equal(await amd.well.convertToAssets(shares));
-      expect(await desk.collateralValue(alice)).to.be.closeTo(USDG(10_000), USDG(0.01));
+      expect(await desk.collateralValue(alice)).to.be.closeTo(USDC(10_000), USDC(0.01));
       expect(await desk.collateralValue(carol)).to.equal(0n);
       expect(await desk.healthFactor(alice)).to.equal(ethers.MaxUint256);
     });
@@ -496,43 +496,43 @@ describe("BorrowDesk (extra)", function () {
     it("rejects zero, paused, over-cash, over-cap and uncollateralised borrows", async function () {
       const { desk, alice, bob, carol, admin, guardian } = await loadFixture(deskFixture);
       await expect(desk.connect(alice).borrow(0, alice.address)).to.be.revertedWithCustomError(desk, "ZeroAmount");
-      await expect(desk.connect(carol).borrow(USDG(1), carol.address)).to.be.revertedWithCustomError(desk, "Unhealthy");
+      await expect(desk.connect(carol).borrow(USDC(1), carol.address)).to.be.revertedWithCustomError(desk, "Unhealthy");
 
-      await desk.connect(admin).setCaps(USDG(1_000_000), USDG(1_000));
-      await expect(desk.connect(alice).borrow(USDG(1_001), alice.address)).to.be.revertedWithCustomError(
+      await desk.connect(admin).setCaps(USDC(1_000_000), USDC(1_000));
+      await expect(desk.connect(alice).borrow(USDC(1_001), alice.address)).to.be.revertedWithCustomError(
         desk,
         "CapExceeded"
       );
-      await desk.connect(alice).borrow(USDG(1_000), alice.address);
-      await expect(desk.connect(alice).borrow(USDG(1), alice.address)).to.be.revertedWithCustomError(
+      await desk.connect(alice).borrow(USDC(1_000), alice.address);
+      await expect(desk.connect(alice).borrow(USDC(1), alice.address)).to.be.revertedWithCustomError(
         desk,
         "CapExceeded"
       );
-      await desk.connect(admin).setCaps(USDG(1_000_000), USDG(1_000_000));
+      await desk.connect(admin).setCaps(USDC(1_000_000), USDC(1_000_000));
 
-      await desk.connect(bob).withdraw(await desk.maxWithdraw(bob) - USDG(500), bob.address, bob.address);
-      expect(await desk.borrowable(alice)).to.be.closeTo(USDG(500), USDG(0.01));
-      await expect(desk.connect(alice).borrow(USDG(501), alice.address)).to.be.revertedWithCustomError(
+      await desk.connect(bob).withdraw(await desk.maxWithdraw(bob) - USDC(500), bob.address, bob.address);
+      expect(await desk.borrowable(alice)).to.be.closeTo(USDC(500), USDC(0.01));
+      await expect(desk.connect(alice).borrow(USDC(501), alice.address)).to.be.revertedWithCustomError(
         desk,
         "InsufficientCash"
       );
 
       await desk.connect(guardian).pause();
-      await expect(desk.connect(alice).borrow(USDG(1), alice.address)).to.be.revertedWithCustomError(
+      await expect(desk.connect(alice).borrow(USDC(1), alice.address)).to.be.revertedWithCustomError(
         desk,
         "EnforcedPause"
       );
     });
 
-    it("sends borrowed USDG to the receiver and records the debt", async function () {
-      const { desk, alice, carol, usdg } = await loadFixture(deskFixture);
-      const before = await usdg.balanceOf(carol);
-      await expect(desk.connect(alice).borrow(USDG(1_234), carol.address))
+    it("sends borrowed USDC to the receiver and records the debt", async function () {
+      const { desk, alice, carol, usdc } = await loadFixture(deskFixture);
+      const before = await usdc.balanceOf(carol);
+      await expect(desk.connect(alice).borrow(USDC(1_234), carol.address))
         .to.emit(desk, "Borrowed")
-        .withArgs(alice.address, carol.address, USDG(1_234));
-      expect((await usdg.balanceOf(carol)) - before).to.equal(USDG(1_234));
-      expect(await desk.debtOf(alice)).to.equal(USDG(1_234));
-      expect(await desk.totalDebt()).to.equal(USDG(1_234));
+        .withArgs(alice.address, carol.address, USDC(1_234));
+      expect((await usdc.balanceOf(carol)) - before).to.equal(USDC(1_234));
+      expect(await desk.debtOf(alice)).to.equal(USDC(1_234));
+      expect(await desk.totalDebt()).to.equal(USDC(1_234));
       expect(await desk.debtOf(carol)).to.equal(0n);
     });
 
@@ -547,28 +547,28 @@ describe("BorrowDesk (extra)", function () {
 
     it("reports zero borrowable once debt exceeds the LTV limit after a price drop", async function () {
       const { desk, alice, amd } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await amd.feed.setAnswer(FEED(30));
       expect(await desk.borrowable(alice)).to.equal(0n);
-      await expect(desk.connect(alice).borrow(USDG(1), alice.address)).to.be.revertedWithCustomError(desk, "Unhealthy");
+      await expect(desk.connect(alice).borrow(USDC(1), alice.address)).to.be.revertedWithCustomError(desk, "Unhealthy");
     });
 
     it("on a stale price: borrowable is 0, collateral value and health revert, borrow reverts", async function () {
       const { desk, alice, carol, oracle } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(1_000), alice.address);
+      await desk.connect(alice).borrow(USDC(1_000), alice.address);
       await time.increase(3601);
       expect(await desk.borrowable(alice)).to.equal(0n);
       await expect(desk.collateralValue(alice)).to.be.revertedWithCustomError(oracle, "Unpriced");
       await expect(desk.healthFactor(alice)).to.be.revertedWithCustomError(oracle, "Unpriced");
       expect(await desk.collateralValue(carol)).to.equal(0n); // nothing pledged: no price needed
-      await expect(desk.connect(alice).borrow(USDG(1), alice.address)).to.be.revertedWithCustomError(desk, "StalePrice");
+      await expect(desk.connect(alice).borrow(USDC(1), alice.address)).to.be.revertedWithCustomError(desk, "StalePrice");
     });
 
     it("treats a corporate-action flag on the Equity Token as a stale price", async function () {
       const { desk, alice, amd } = await loadFixture(deskFixture);
       await amd.equity.setOraclePaused(true);
       expect(await desk.borrowable(alice)).to.equal(0n);
-      await expect(desk.connect(alice).borrow(USDG(1), alice.address)).to.be.revertedWithCustomError(desk, "StalePrice");
+      await expect(desk.connect(alice).borrow(USDC(1), alice.address)).to.be.revertedWithCustomError(desk, "StalePrice");
     });
   });
 
@@ -596,7 +596,7 @@ describe("BorrowDesk (extra)", function () {
 
     it("lets an indebted account release only while staying within the LTV", async function () {
       const { desk, alice, amd, shares } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(1_000), alice.address);
+      await desk.connect(alice).borrow(USDC(1_000), alice.address);
       // keep 40% of the collateral: value 4000, limit 2000 >= 1000
       const half = (shares * 6n) / 10n;
       await desk.connect(alice).release(half, alice.address);
@@ -608,14 +608,14 @@ describe("BorrowDesk (extra)", function () {
 
     it("blocks releasing against debt on a stale price", async function () {
       const { desk, alice } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(1_000), alice.address);
+      await desk.connect(alice).borrow(USDC(1_000), alice.address);
       await time.increase(3601);
       await expect(desk.connect(alice).release(1n, alice.address)).to.be.revertedWithCustomError(desk, "StalePrice");
     });
 
     it("allows releasing against debt while paused if within LTV", async function () {
       const { desk, alice, guardian, shares } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(1_000), alice.address);
+      await desk.connect(alice).borrow(USDC(1_000), alice.address);
       await desk.connect(guardian).pause();
       await desk.connect(alice).release(shares / 2n, alice.address);
     });
@@ -624,33 +624,33 @@ describe("BorrowDesk (extra)", function () {
   describe("repaying", function () {
     it("rejects a repay when nothing is owed", async function () {
       const { desk, alice, carol } = await loadFixture(deskFixture);
-      await expect(desk.connect(carol).repay(USDG(1), alice.address)).to.be.revertedWithCustomError(desk, "ZeroAmount");
-      await desk.connect(alice).borrow(USDG(1), alice.address);
+      await expect(desk.connect(carol).repay(USDC(1), alice.address)).to.be.revertedWithCustomError(desk, "ZeroAmount");
+      await desk.connect(alice).borrow(USDC(1), alice.address);
       await expect(desk.connect(carol).repay(0, alice.address)).to.be.revertedWithCustomError(desk, "ZeroAmount");
     });
 
     it("lets a third party repay part of someone else's debt", async function () {
-      const { desk, alice, carol, usdg } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
-      const before = await usdg.balanceOf(carol);
-      await expect(desk.connect(carol).repay(USDG(1_000), alice.address))
+      const { desk, alice, carol, usdc } = await loadFixture(deskFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
+      const before = await usdc.balanceOf(carol);
+      await expect(desk.connect(carol).repay(USDC(1_000), alice.address))
         .to.emit(desk, "Repaid")
-        .withArgs(carol.address, alice.address, USDG(1_000));
-      expect(before - (await usdg.balanceOf(carol))).to.equal(USDG(1_000));
-      expect(await desk.debtOf(alice)).to.be.closeTo(USDG(3_000), USDG(0.01));
-      expect(await desk.totalDebt()).to.be.closeTo(USDG(3_000), USDG(0.01));
+        .withArgs(carol.address, alice.address, USDC(1_000));
+      expect(before - (await usdc.balanceOf(carol))).to.equal(USDC(1_000));
+      expect(await desk.debtOf(alice)).to.be.closeTo(USDC(3_000), USDC(0.01));
+      expect(await desk.totalDebt()).to.be.closeTo(USDC(3_000), USDC(0.01));
     });
 
     it("repays in full with interest via max, even while paused and stale", async function () {
-      const { desk, alice, guardian, usdg } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      const { desk, alice, guardian, usdc } = await loadFixture(deskFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await time.increase(YEAR);
       await desk.connect(guardian).pause();
-      await usdg.connect(alice).approve(desk, ethers.MaxUint256);
-      const before = await usdg.balanceOf(alice);
+      await usdc.connect(alice).approve(desk, ethers.MaxUint256);
+      const before = await usdc.balanceOf(alice);
       await desk.connect(alice).repay(ethers.MaxUint256, alice.address);
-      expect(before - (await usdg.balanceOf(alice))).to.be.closeTo(USDG(4_120), USDG(0.01));
+      expect(before - (await usdc.balanceOf(alice))).to.be.closeTo(USDC(4_120), USDC(0.01));
       expect(await desk.debtOf(alice)).to.equal(0n);
       expect((await desk.accounts(alice)).debtScaled).to.equal(0n);
       expect(await desk.totalDebt()).to.equal(0n);
@@ -661,12 +661,12 @@ describe("BorrowDesk (extra)", function () {
   describe("liquidation", function () {
     it("cannot liquidate a healthy account or one with no debt", async function () {
       const { desk, alice, carol } = await loadFixture(deskFixture);
-      await expect(desk.connect(carol).liquidate(alice.address, USDG(1), carol.address)).to.be.revertedWithCustomError(
+      await expect(desk.connect(carol).liquidate(alice.address, USDC(1), carol.address)).to.be.revertedWithCustomError(
         desk,
         "Healthy"
       );
-      await desk.connect(alice).borrow(USDG(5_000), alice.address); // HF 1.3
-      await expect(desk.connect(carol).liquidate(alice.address, USDG(1), carol.address)).to.be.revertedWithCustomError(
+      await desk.connect(alice).borrow(USDC(5_000), alice.address); // HF 1.3
+      await expect(desk.connect(carol).liquidate(alice.address, USDC(1), carol.address)).to.be.revertedWithCustomError(
         desk,
         "Healthy"
       );
@@ -674,10 +674,10 @@ describe("BorrowDesk (extra)", function () {
 
     it("cannot liquidate on a stale price even when the account looks unhealthy", async function () {
       const { desk, alice, carol, amd } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await amd.feed.setAnswer(FEED(30));
       await time.increase(3601);
-      await expect(desk.connect(carol).liquidate(alice.address, USDG(1), carol.address)).to.be.revertedWithCustomError(
+      await expect(desk.connect(carol).liquidate(alice.address, USDC(1), carol.address)).to.be.revertedWithCustomError(
         desk,
         "StalePrice"
       );
@@ -685,7 +685,7 @@ describe("BorrowDesk (extra)", function () {
 
     it("rejects a zero repay amount", async function () {
       const { desk, alice, carol, amd } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await amd.feed.setAnswer(FEED(30));
       await expect(desk.connect(carol).liquidate(alice.address, 0, carol.address)).to.be.revertedWithCustomError(
         desk,
@@ -694,85 +694,85 @@ describe("BorrowDesk (extra)", function () {
     });
 
     it("caps repayment at the close factor and seizes repayment plus bonus in shares", async function () {
-      const { desk, alice, carol, usdg, amd, shares } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      const { desk, alice, carol, usdc, amd, shares } = await loadFixture(deskFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await amd.feed.setAnswer(FEED(30));
-      // value = 5000 USDG + 33.33 AMD * 30 = 6000; HF = 6000 * 0.65 / 4000
+      // value = 5000 USDC + 33.33 AMD * 30 = 6000; HF = 6000 * 0.65 / 4000
       expect(await desk.healthFactor(alice)).to.be.closeTo(ethers.parseEther("0.975"), ethers.parseEther("0.0001"));
 
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
-      const usdgBefore = await usdg.balanceOf(carol);
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
+      const usdcBefore = await usdc.balanceOf(carol);
       const tx = await desk.connect(carol).liquidate(alice.address, ethers.MaxUint256, carol.address);
       const ev = findEvent(desk, await tx.wait(), "Liquidated");
       const { repaid, sharesSeized, badDebt } = ev.args;
 
-      expect(repaid).to.be.closeTo(USDG(2_000), USDG(0.01)); // 50% close factor
-      expect(usdgBefore - (await usdg.balanceOf(carol))).to.equal(repaid);
+      expect(repaid).to.be.closeTo(USDC(2_000), USDC(0.01)); // 50% close factor
+      expect(usdcBefore - (await usdc.balanceOf(carol))).to.equal(repaid);
       expect(sharesSeized).to.equal(await amd.well.convertToShares((repaid * 10_500n) / BPS));
       expect(await amd.well.balanceOf(carol)).to.equal(sharesSeized);
       expect(badDebt).to.equal(0n);
       expect((await desk.accounts(alice)).collateralShares).to.equal(shares - sharesSeized);
       expect(await desk.totalCollateralShares()).to.equal(shares - sharesSeized);
-      expect(await desk.debtOf(alice)).to.be.closeTo(USDG(2_000), USDG(0.01));
+      expect(await desk.debtOf(alice)).to.be.closeTo(USDC(2_000), USDC(0.01));
       expect(await desk.badDebt()).to.equal(0n);
       expect(ev.args.liquidator).to.equal(carol.address);
       expect(ev.args.account).to.equal(alice.address);
     });
 
     it("sends seized shares to a separate receiver and still works while paused", async function () {
-      const { desk, alice, bob, carol, guardian, usdg, amd } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      const { desk, alice, bob, carol, guardian, usdc, amd } = await loadFixture(deskFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await amd.feed.setAnswer(FEED(30));
       await desk.connect(guardian).pause();
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
       const bobBefore = await amd.well.balanceOf(bob);
-      await desk.connect(carol).liquidate(alice.address, USDG(100), bob.address);
+      await desk.connect(carol).liquidate(alice.address, USDC(100), bob.address);
       expect(await amd.well.balanceOf(carol)).to.equal(0n);
-      expect((await amd.well.balanceOf(bob)) - bobBefore).to.equal(await amd.well.convertToShares(USDG(105)));
-      expect(await desk.debtOf(alice)).to.be.closeTo(USDG(3_900), USDG(0.01));
+      expect((await amd.well.balanceOf(bob)) - bobBefore).to.equal(await amd.well.convertToShares(USDC(105)));
+      expect(await desk.debtOf(alice)).to.be.closeTo(USDC(3_900), USDC(0.01));
     });
 
     it("writes off bad debt exactly and reduces lender assets by the written amount", async function () {
       const ctx = await baseFixture();
       const desk = await deployDesk(ctx);
-      await lend(ctx, desk, ctx.bob, USDG(50_000));
+      await lend(ctx, desk, ctx.bob, USDC(50_000));
       const shares = await makeCollateral(ctx, true);
       await pledge(ctx, desk, ctx.alice, shares);
-      await desk.connect(ctx.alice).borrow(USDG(4_000), ctx.alice.address);
+      await desk.connect(ctx.alice).borrow(USDC(4_000), ctx.alice.address);
       await ctx.amd.feed.setAnswer(FEED(15)); // collateral 10000 -> 1000
 
       const assetsBefore = await desk.totalAssets();
       const collValue = await desk.collateralValue(ctx.alice);
-      await ctx.usdg.connect(ctx.carol).approve(desk, ethers.MaxUint256);
-      const tx = await desk.connect(ctx.carol).liquidate(ctx.alice.address, USDG(2_000), ctx.carol.address);
+      await ctx.usdc.connect(ctx.carol).approve(desk, ethers.MaxUint256);
+      const tx = await desk.connect(ctx.carol).liquidate(ctx.alice.address, USDC(2_000), ctx.carol.address);
       const ev = findEvent(desk, await tx.wait(), "Liquidated");
 
       expect(ev.args.sharesSeized).to.equal(shares);
       expect(ev.args.repaid).to.be.closeTo((collValue * BPS) / 10_500n, 2n);
-      expect(ev.args.badDebt).to.be.closeTo(USDG(4_000) - ev.args.repaid, USDG(0.01));
+      expect(ev.args.badDebt).to.be.closeTo(USDC(4_000) - ev.args.repaid, USDC(0.01));
       expect(await desk.badDebt()).to.equal(ev.args.badDebt);
       expect((await desk.accounts(ctx.alice)).collateralShares).to.equal(0n);
       expect((await desk.accounts(ctx.alice)).debtScaled).to.equal(0n);
       expect(await desk.totalCollateralShares()).to.equal(0n);
       expect(await desk.totalDebt()).to.be.lte(1n);
       // lenders absorb the write-off (repayment only swaps debt for cash)
-      expect(assetsBefore - (await desk.totalAssets())).to.be.closeTo(ev.args.badDebt, USDG(0.01));
+      expect(assetsBefore - (await desk.totalAssets())).to.be.closeTo(ev.args.badDebt, USDC(0.01));
     });
 
     it("records no bad debt when the seizure takes exactly all collateral and clears the debt", async function () {
-      const { desk, alice, carol, usdg, amd, shares, pledged } = await loadFixture(exactFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      const { desk, alice, carol, usdc, amd, shares, pledged } = await loadFixture(exactFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await amd.feed.setAnswer(FEED(66)); // pledged value 3960, HF < 1
-      const target = await amd.well.convertToShares(USDG(4_200)); // debt * (1 + 5%)
+      const target = await amd.well.convertToShares(USDC(4_200)); // debt * (1 + 5%)
       expect(target).to.be.gt(pledged);
       expect(target).to.be.lte(shares);
       await pledge({ amd }, desk, alice, target - pledged);
       expect(await desk.healthFactor(alice)).to.be.lt(WAD);
 
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
       await expect(desk.connect(carol).liquidate(alice.address, ethers.MaxUint256, carol.address))
         .to.emit(desk, "Liquidated")
-        .withArgs(carol.address, alice.address, USDG(4_000), target, 0n);
+        .withArgs(carol.address, alice.address, USDC(4_000), target, 0n);
       expect((await desk.accounts(alice)).collateralShares).to.equal(0n);
       expect(await desk.debtOf(alice)).to.equal(0n);
       expect(await desk.badDebt()).to.equal(0n);
@@ -787,26 +787,26 @@ describe("BorrowDesk (extra)", function () {
     });
 
     it("lets anyone send reserves to the FeeRouter, which routes them to DrawdownRetire", async function () {
-      const { desk, alice, carol, usdg, feeRouter, drawdown } = await loadFixture(deskFixture);
-      await desk.connect(alice).borrow(USDG(4_000), alice.address);
+      const { desk, alice, carol, usdc, feeRouter, drawdown } = await loadFixture(deskFixture);
+      await desk.connect(alice).borrow(USDC(4_000), alice.address);
       await time.increase(YEAR);
       const tx = await desk.connect(carol).claimReserves();
       const ev = findEvent(desk, await tx.wait(), "ReservesClaimed");
-      expect(ev.args.amount).to.be.closeTo(USDG(12), USDG(0.01));
+      expect(ev.args.amount).to.be.closeTo(USDC(12), USDC(0.01));
       expect(await desk.reserves()).to.equal(0n);
-      expect(await usdg.balanceOf(feeRouter)).to.equal(ev.args.amount);
+      expect(await usdc.balanceOf(feeRouter)).to.equal(ev.args.amount);
       // reserves were never lender money: lender assets unchanged by the claim
-      expect(await desk.totalAssets()).to.be.closeTo(USDG(50_108), USDG(0.01));
+      expect(await desk.totalAssets()).to.be.closeTo(USDC(50_108), USDC(0.01));
 
-      const ddBefore = await usdg.balanceOf(drawdown);
-      await feeRouter.connect(carol).route(usdg);
-      expect((await usdg.balanceOf(drawdown)) - ddBefore).to.equal(ev.args.amount);
-      expect(await usdg.balanceOf(feeRouter)).to.equal(0n);
+      const ddBefore = await usdc.balanceOf(drawdown);
+      await feeRouter.connect(carol).route(usdc);
+      expect((await usdc.balanceOf(drawdown)) - ddBefore).to.equal(ev.args.amount);
+      expect(await usdc.balanceOf(feeRouter)).to.equal(0n);
     });
 
     it("claims only the cash on hand when reserves exceed cash", async function () {
       const ctx = await loadFixture(insolventFixture);
-      const { desk, carol, usdg, feeRouter } = ctx;
+      const { desk, carol, usdc, feeRouter } = ctx;
       expect(await desk.cash()).to.equal(0n);
       expect(await desk.utilization()).to.equal(WAD);
       await time.increase(YEAR);
@@ -817,18 +817,18 @@ describe("BorrowDesk (extra)", function () {
       // free cash is zero: reserves are not lendable nor withdrawable
       expect(await desk.maxWithdraw(ctx.bob)).to.equal(0n);
 
-      await usdg.connect(carol).transfer(desk, res / 2n); // donation
+      await usdc.connect(carol).transfer(desk, res / 2n); // donation
       await desk.claimReserves();
-      expect(await usdg.balanceOf(feeRouter)).to.equal(res / 2n);
-      expect(await desk.reserves()).to.be.closeTo(res - res / 2n, USDG(0.001));
+      expect(await usdc.balanceOf(feeRouter)).to.equal(res / 2n);
+      expect(await desk.reserves()).to.be.closeTo(res - res / 2n, USDC(0.001));
     });
 
     it("writes reserves off against bad debt first, leaving recovered cash to the existing lenders", async function () {
       const ctx = await loadFixture(insolventFixture);
-      const { desk, alice, carol, usdg } = ctx;
+      const { desk, alice, carol, usdc } = ctx;
       await time.increase(YEAR);
-      await refreshPrice(ctx, 1); // AMD collapses to $1; collateral now worth ~66 USDG
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
+      await refreshPrice(ctx, 1); // AMD collapses to $1; collateral now worth ~66 USDC
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
       await desk.connect(carol).liquidate(alice.address, ethers.MaxUint256, carol.address);
 
       const cash = await desk.cash();
@@ -839,21 +839,21 @@ describe("BorrowDesk (extra)", function () {
       expect(await desk.maxWithdraw(ctx.bob)).to.be.closeTo(cash, 1n);
       await expect(desk.claimReserves()).to.be.revertedWithCustomError(desk, "ZeroAmount");
       expect(await desk.utilization()).to.equal(0n);
-      expect(await desk.badDebt()).to.be.gt(USDG(6_000));
+      expect(await desk.badDebt()).to.be.gt(USDC(6_000));
     });
 
     // Regression: reserves booked on never-collected interest used to survive a write-off, so a later
     // lender's deposit filled the hole and claimReserves() could send part of it to the FeeRouter.
     it("a lender depositing after a large write-off keeps the value of the deposit", async function () {
       const ctx = await loadFixture(insolventFixture);
-      const { desk, alice, carol, usdg } = ctx;
+      const { desk, alice, carol, usdc } = ctx;
       await time.increase(YEAR);
       await refreshPrice(ctx, 1);
-      await usdg.connect(carol).approve(desk, ethers.MaxUint256);
+      await usdc.connect(carol).approve(desk, ethers.MaxUint256);
       await desk.connect(carol).liquidate(alice.address, ethers.MaxUint256, carol.address);
 
-      await desk.connect(carol).deposit(USDG(1_000), carol.address);
-      expect(await desk.maxWithdraw(carol)).to.be.closeTo(USDG(1_000), USDG(1));
+      await desk.connect(carol).deposit(USDC(1_000), carol.address);
+      expect(await desk.maxWithdraw(carol)).to.be.closeTo(USDC(1_000), USDC(1));
     });
   });
 });

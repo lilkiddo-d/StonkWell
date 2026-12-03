@@ -1,11 +1,11 @@
-// Pool registration rules of V4SwapAdapter. Swaps themselves run against the live PoolManager in test/fork.
+// Pool registration rules of V4SwapAdapter. Swaps themselves need a live PoolManager.
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture } = require("@nomicfoundation/hardhat-toolbox/network-helpers");
 
 const A = "0x1000000000000000000000000000000000000001";
 const B = "0x2000000000000000000000000000000000000002";
-const HOOK = "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044";
+const HOOK = "0x3000000000000000000000000000000000000003";
 const key = (c0, c1, hooks = ethers.ZeroAddress, fee = 3000, tickSpacing = 60) => ({ currency0: c0, currency1: c1, fee, tickSpacing, hooks });
 
 async function fixture() {
@@ -16,7 +16,7 @@ async function fixture() {
 }
 
 describe("V4SwapAdapter pool registration", function () {
-  it("accepts hookless pools, including native ETH as currency0", async function () {
+  it("accepts hookless pools, including native HYPE as currency0", async function () {
     const { adapter } = await loadFixture(fixture);
     await expect(adapter.setPool(key(A, B))).to.emit(adapter, "PoolSet").withArgs(A, B, 3000, 60);
     await expect(adapter.setPool(key(ethers.ZeroAddress, B, ethers.ZeroAddress, 100, 1))).to.emit(adapter, "PoolSet");
@@ -51,7 +51,7 @@ describe("V4SwapAdapter pool registration", function () {
     await expect(adapter.setHookAllowed(ethers.ZeroAddress, true)).to.be.revertedWithCustomError(adapter, "InvalidPool");
   });
 
-  it("never lets native ETH be the input or output of a swap", async function () {
+  it("never lets native HYPE be the input or output of a swap", async function () {
     const { adapter } = await loadFixture(fixture);
     await adapter.setPool(key(ethers.ZeroAddress, B, ethers.ZeroAddress, 100, 1));
     await expect(adapter.swap(ethers.ZeroAddress, B, 1n, 0n, A, "0x")).to.be.revertedWithCustomError(adapter, "InvalidRoute");

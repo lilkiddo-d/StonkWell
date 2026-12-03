@@ -1,25 +1,25 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, EQ, FEED, baseFixture } = require("./fixtures");
+const { USDC, EQ, FEED, baseFixture } = require("./fixtures");
 
 describe("WellOracle (extra coverage)", function () {
   describe("constructor", function () {
-    it("rejects a zero USDG feed and a zero USDG max age", async function () {
+    it("rejects a zero USDC feed and a zero USDC max age", async function () {
       const ctx = await loadFixture(baseFixture);
       const F = await ethers.getContractFactory("WellOracle");
       await expect(F.deploy(ctx.admin.address, ctx.sequencer, ethers.ZeroAddress, 90_000, 6)).to.be.revertedWithCustomError(
         F,
         "InvalidFeed"
       );
-      await expect(F.deploy(ctx.admin.address, ctx.sequencer, ctx.usdgFeed, 0, 6)).to.be.revertedWithCustomError(F, "InvalidFeed");
+      await expect(F.deploy(ctx.admin.address, ctx.sequencer, ctx.usdcFeed, 0, 6)).to.be.revertedWithCustomError(F, "InvalidFeed");
     });
 
     it("stores its configuration", async function () {
       const ctx = await loadFixture(baseFixture);
-      expect(await ctx.oracle.usdgDecimals()).to.equal(6);
-      expect(await ctx.oracle.usdgFeed()).to.equal(ctx.usdgFeed.target);
-      expect(await ctx.oracle.usdgMaxAge()).to.equal(90_000);
+      expect(await ctx.oracle.usdcDecimals()).to.equal(6);
+      expect(await ctx.oracle.usdcFeed()).to.equal(ctx.usdcFeed.target);
+      expect(await ctx.oracle.usdcMaxAge()).to.equal(90_000);
       expect(await ctx.oracle.sequencerFeed()).to.equal(ctx.sequencer.target);
       expect(await ctx.oracle.SEQUENCER_GRACE()).to.equal(3600);
       const f = await ctx.oracle.feeds(ctx.amd.equity);
@@ -38,14 +38,14 @@ describe("WellOracle (extra coverage)", function () {
       );
     });
 
-    it("rejects token + feed decimals below USDG decimals", async function () {
+    it("rejects token + feed decimals below USDC decimals", async function () {
       const ctx = await loadFixture(baseFixture);
       const token = await ethers.deployContract("MockERC20", ["Zero", "Z", 0]);
       const feed = await ethers.deployContract("MockAggregator", [5, 150_00000n]);
       await expect(ctx.oracle.connect(ctx.admin).setFeed(token, feed, 3600)).to.be.revertedWithCustomError(ctx.oracle, "InvalidFeed");
     });
 
-    it("prices correctly when token + feed decimals exactly equal USDG decimals (scale 1)", async function () {
+    it("prices correctly when token + feed decimals exactly equal USDC decimals (scale 1)", async function () {
       const ctx = await loadFixture(baseFixture);
       const token = await ethers.deployContract("MockERC20", ["Zero", "Z", 0]);
       const feed = await ethers.deployContract("MockAggregator", [6, 150_000000n]);
@@ -53,9 +53,9 @@ describe("WellOracle (extra coverage)", function () {
         .to.emit(ctx.oracle, "FeedSet")
         .withArgs(token.target, feed.target, 3600);
       expect((await ctx.oracle.feeds(token)).scale).to.equal(1);
-      expect(await ctx.oracle.usdgValue(token, 2)).to.equal(USDG(300));
-      expect(await ctx.oracle.fromUsdgValue(token, USDG(300))).to.equal(2);
-      expect(await ctx.oracle.fromUsdgValue(token, USDG(299))).to.equal(1); // rounds down
+      expect(await ctx.oracle.usdcValue(token, 2)).to.equal(USDC(300));
+      expect(await ctx.oracle.fromUsdcValue(token, USDC(300))).to.equal(2);
+      expect(await ctx.oracle.fromUsdcValue(token, USDC(299))).to.equal(1); // rounds down
     });
 
     it("prices a 6-decimal token behind an 18-decimal feed", async function () {
@@ -63,15 +63,15 @@ describe("WellOracle (extra coverage)", function () {
       const token = await ethers.deployContract("MockERC20", ["Six", "SIX", 6]);
       const feed = await ethers.deployContract("MockAggregator", [18, ethers.parseUnits("42.5", 18)]);
       await ctx.oracle.connect(ctx.admin).setFeed(token, feed, 3600);
-      expect(await ctx.oracle.usdgValue(token, USDG(2))).to.equal(USDG(85));
-      expect(await ctx.oracle.fromUsdgValue(token, USDG(85))).to.equal(USDG(2));
+      expect(await ctx.oracle.usdcValue(token, USDC(2))).to.equal(USDC(85));
+      expect(await ctx.oracle.fromUsdcValue(token, USDC(85))).to.equal(USDC(2));
     });
 
     it("can replace a feed", async function () {
       const ctx = await loadFixture(baseFixture);
       const feed = await ethers.deployContract("MockAggregator", [8, FEED(300)]);
       await ctx.oracle.connect(ctx.admin).setFeed(ctx.amd.equity, feed, 60);
-      expect(await ctx.oracle.usdgValue(ctx.amd.equity, EQ(1))).to.equal(USDG(300));
+      expect(await ctx.oracle.usdcValue(ctx.amd.equity, EQ(1))).to.equal(USDC(300));
       await time.increase(61);
       expect(await ctx.oracle.isFresh(ctx.amd.equity)).to.equal(false);
     });
@@ -84,12 +84,12 @@ describe("WellOracle (extra coverage)", function () {
       const broken = await ethers.deployContract("MockERC20", ["Broken", "B", 8]);
       await ctx.oracle.connect(ctx.admin).setFeed(ctx.amd.equity, broken, 3600);
       expect(await ctx.oracle.isFresh(ctx.amd.equity)).to.equal(false);
-      await expect(ctx.oracle.fromUsdgValue(ctx.amd.equity, USDG(1)))
+      await expect(ctx.oracle.fromUsdcValue(ctx.amd.equity, USDC(1)))
         .to.be.revertedWithCustomError(ctx.oracle, "Unpriced")
         .withArgs(ctx.amd.equity.target);
     });
 
-    it("treats a reverting USDG feed as unpriced", async function () {
+    it("treats a reverting USDC feed as unpriced", async function () {
       const ctx = await loadFixture(baseFixture);
       const broken = await ethers.deployContract("MockERC20", ["Broken", "B", 8]);
       const oracle = await ethers.deployContract("WellOracle", [ctx.admin.address, ethers.ZeroAddress, broken, 90_000, 6]);
@@ -97,15 +97,15 @@ describe("WellOracle (extra coverage)", function () {
       expect(await oracle.isFresh(ctx.amd.equity)).to.equal(false);
     });
 
-    it("goes unpriced when the USDG feed is stale or non-positive", async function () {
+    it("goes unpriced when the USDC feed is stale or non-positive", async function () {
       const ctx = await loadFixture(baseFixture);
       const now = await time.latest();
-      await ctx.usdgFeed.set(FEED(1), now, now - 90_001);
+      await ctx.usdcFeed.set(FEED(1), now, now - 90_001);
       await ctx.amd.feed.setAnswer(FEED(150));
       expect(await ctx.oracle.isFresh(ctx.amd.equity)).to.equal(false);
-      await ctx.usdgFeed.setAnswer(-1);
+      await ctx.usdcFeed.setAnswer(-1);
       expect(await ctx.oracle.isFresh(ctx.amd.equity)).to.equal(false);
-      await ctx.usdgFeed.setAnswer(FEED(1));
+      await ctx.usdcFeed.setAnswer(FEED(1));
       expect(await ctx.oracle.isFresh(ctx.amd.equity)).to.equal(true);
     });
 
@@ -172,13 +172,13 @@ describe("WellOracle (extra coverage)", function () {
   });
 
   describe("corporate action flag", function () {
-    it("makes usdgValue and fromUsdgValue revert, and blocks Well sinking", async function () {
+    it("makes usdcValue and fromUsdcValue revert, and blocks Well sinking", async function () {
       const ctx = await loadFixture(baseFixture);
       await ctx.amd.equity.setOraclePaused(true);
-      await expect(ctx.oracle.usdgValue(ctx.amd.equity, EQ(1))).to.be.revertedWithCustomError(ctx.oracle, "Unpriced");
-      await expect(ctx.oracle.fromUsdgValue(ctx.amd.equity, USDG(1))).to.be.revertedWithCustomError(ctx.oracle, "Unpriced");
-      await ctx.usdg.connect(ctx.alice).approve(ctx.amd.well, USDG(1));
-      await expect(ctx.amd.well.connect(ctx.alice).deposit(USDG(1), ctx.alice.address)).to.be.reverted;
+      await expect(ctx.oracle.usdcValue(ctx.amd.equity, EQ(1))).to.be.revertedWithCustomError(ctx.oracle, "Unpriced");
+      await expect(ctx.oracle.fromUsdcValue(ctx.amd.equity, USDC(1))).to.be.revertedWithCustomError(ctx.oracle, "Unpriced");
+      await ctx.usdc.connect(ctx.alice).approve(ctx.amd.well, USDC(1));
+      await expect(ctx.amd.well.connect(ctx.alice).deposit(USDC(1), ctx.alice.address)).to.be.reverted;
     });
 
     it("ignores tokens that do not implement oraclePaused()", async function () {
@@ -187,7 +187,7 @@ describe("WellOracle (extra coverage)", function () {
       const feed = await ethers.deployContract("MockAggregator", [8, FEED(10)]);
       await ctx.oracle.connect(ctx.admin).setFeed(token, feed, 3600);
       expect(await ctx.oracle.isFresh(token)).to.equal(true);
-      expect(await ctx.oracle.usdgValue(token, EQ(3))).to.equal(USDG(30));
+      expect(await ctx.oracle.usdcValue(token, EQ(3))).to.equal(USDC(30));
     });
   });
 

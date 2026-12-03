@@ -1,6 +1,6 @@
-# Stonkwell launch: checks, deploys to Robinhood Chain, and prepares the website.
+# Stonkwell launch: checks, deploys to Elysium, and prepares the website.
 #
-#   .\launch.ps1              real deploy to Robinhood Chain
+#   .\launch.ps1              real deploy to Elysium
 #   .\launch.ps1 -Rehearsal   same steps on a local copy of the live chain; spends nothing
 #
 # Put the four role addresses and the $WELL address in launch.env (copy launch.env.example).
@@ -31,12 +31,12 @@ foreach ($name in "ADMIN_MULTISIG", "GUARDIAN_MULTISIG", "KEEPER_ADDRESS", "TREA
   if (-not (Get-Item "env:$name" -ErrorAction SilentlyContinue)) { Stop-Launch "$name is not set. Add it to launch.env." }
 }
 if (-not $env:WELL_TOKEN_ADDRESS) {
-  Write-Host "No WELL_TOKEN_ADDRESS: deploying before `$WELL. After launching it on Pons, run .\set-token.ps1 to plug it in (one transaction)." -ForegroundColor Cyan
+  Write-Host "No WELL_TOKEN_ADDRESS: deploying before `$WELL. After launching it, run .\set-token.ps1 to plug it in (one transaction)." -ForegroundColor Cyan
 }
 
-$outFile = Join-Path $contracts "deployments\robinhood.json"
+$outFile = Join-Path $contracts "deployments\elysium.json"
 if (-not $Rehearsal -and (Test-Path $outFile) -and -not $Force) {
-  Stop-Launch "deployments\robinhood.json already exists, so Stonkwell is already deployed. Use -Force only if you really want a second deployment."
+  Stop-Launch "deployments\elysium.json already exists, so Stonkwell is already deployed. Use -Force only if you really want a second deployment."
 }
 
 try {
@@ -62,7 +62,7 @@ try {
   # 3. Checks
   Push-Location $contracts
   Step "Refreshing live pool data"
-  node scripts/probe-pools.js | Select-String -Pattern "TSLA|NVDA|AAPL|PLTR|META|chainId"
+  node scripts/probe-pools.js
   if ($LASTEXITCODE -ne 0) { Stop-Launch "Could not read the live pools. Check your internet connection and run again." }
   Step "Preflight checks"
   node scripts/preflight.js
@@ -70,15 +70,15 @@ try {
 
   # 4. Deploy
   if ($Rehearsal) {
-    Step "Rehearsal deploy on a local copy of Robinhood Chain"
+    Step "Rehearsal deploy on a local copy of Elysium"
     $env:FORK = "1"; $env:DEPLOY_LIVE = "1"
     $deployArgs = @("hardhat", "run", "scripts/deploy.js")
     $written = Join-Path $contracts "deployments\fork.json"
   } else {
-    Write-Host "`nThis deploys Stonkwell to Robinhood Chain with real gas from $env:DEPLOYER_ADDRESS." -ForegroundColor Yellow
+    Write-Host "`nThis deploys Stonkwell to Elysium paying gas in HYPE from $env:DEPLOYER_ADDRESS." -ForegroundColor Yellow
     if ((Read-Host "Type DEPLOY to continue") -ne "DEPLOY") { Stop-Launch "Cancelled." }
-    Step "Deploying to Robinhood Chain"
-    $deployArgs = @("hardhat", "run", "scripts/deploy.js", "--network", "robinhood")
+    Step "Deploying to Elysium"
+    $deployArgs = @("hardhat", "run", "scripts/deploy.js", "--network", "elysium")
     $written = $outFile
   }
   $ok = $false
@@ -89,17 +89,16 @@ try {
     $ok = ($LASTEXITCODE -eq 0) -and $after -and ($after -ne $before)
     if (-not $ok) {
       # Contracts from a half-finished attempt hold no funds and are never listed by the app; a retry deploys a full fresh set.
-      Write-Host "Attempt $attempt did not finish (usually a dropped connection to the Robinhood RPC)." -ForegroundColor Yellow
+      Write-Host "Attempt $attempt did not finish (usually a dropped connection to the Elysium RPC)." -ForegroundColor Yellow
       if ($attempt -lt 3) { Start-Sleep -Seconds 10 }
     }
   }
   Remove-Item env:FORK, env:DEPLOY_LIVE -ErrorAction SilentlyContinue
-  if (-not $ok) { Stop-Launch "Deploy did not finish after 3 attempts. Try another internet connection or set ROBINHOOD_RPC_URL to a private RPC, then run again." }
-
+  if (-not $ok) { Stop-Launch "Deploy did not finish after 3 attempts. Try another internet connection or set ELYSIUM_RPC_URL to a private RPC, then run again." }
   if ($Rehearsal) {
-    git -C $root checkout -- contracts/deployments/fork.json 2>$null
+    Remove-Item (Join-Path $contracts "deployments\fork.json") -ErrorAction SilentlyContinue
     Pop-Location
-    Step "Rehearsal complete. Nothing was sent to Robinhood Chain."
+    Step "Rehearsal complete. Nothing was sent to Elysium."
     exit 0
   }
 
@@ -115,9 +114,9 @@ try {
   Pop-Location
 
   Step "Deployed"
-  Write-Host "Contract addresses: contracts\deployments\robinhood.json"
+  Write-Host "Contract addresses: contracts\deployments\elysium.json"
   Write-Host "Next:"
-  Write-Host "  1. Commit and push contracts\deployments\robinhood.json and app\src\generated so Netlify publishes the live site."
+  Write-Host "  1. Commit and push contracts\deployments\elysium.json and app\src\generated so Netlify publishes the live site."
   Write-Host "  2. Admin multisig: node contracts\scripts\timelock-accept.js  (schedule now, execute after 48h)."
   Write-Host "  3. Start the keeper bot (keeper\README.md) with the keeper wallet."
 } finally {

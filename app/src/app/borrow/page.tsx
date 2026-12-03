@@ -7,8 +7,8 @@ export default function BorrowPage() {
         <div>
           <h1>Borrow Desk</h1>
           <p className="muted">
-            Each Credit Line is an isolated market: USDG lenders on one side, holders of one Well's shares on the other.
-            Borrowing and liquidation need a fresh Chainlink price. Repaying is always open.
+            Each Credit Line is an isolated market: USDC lenders on one side, holders of one Well's shares on the other.
+            Borrowing and liquidation need a fresh oracle price. Repaying is always open.
           </p>
         </div>
       </div>

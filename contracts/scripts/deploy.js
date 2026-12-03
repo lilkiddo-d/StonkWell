@@ -1,16 +1,19 @@
 // Deploys Stonkwell.
 //   Local demo (mocks, seeded):  npx hardhat run scripts/deploy.js
-//   Robinhood Chain:             npx hardhat run scripts/deploy.js --network robinhood
+//   Elysium:                     npx hardhat run scripts/deploy.js --network elysium
 // Live deploys read roles from env: ADMIN_MULTISIG, GUARDIAN_MULTISIG, KEEPER_ADDRESS, TREASURY_MULTISIG.
 const fs = require("fs");
 const path = require("path");
 const { ethers, network } = require("hardhat");
-const config = require("../config/robinhood.json");
+const config = require("../config/elysium.json");
 
 // DEPLOY_LIVE=1 runs the live path on a mainnet fork (FORK=1) as a dry run.
-const LIVE = network.name === "robinhood" || process.env.DEPLOY_LIVE === "1";
-const REAL_ROLES = network.name === "robinhood";
-const usdgUnits = (n) => ethers.parseUnits(String(n), 6);
+const LIVE = network.name === "elysium" || process.env.DEPLOY_LIVE === "1";
+const REAL_ROLES = network.name === "elysium";
+// Live deploys use the launch lists; the local demo uses mock tokens for the demo lists.
+const WELLS = LIVE ? config.launch.wells : config.demo.wells;
+const CREDIT_LINES = LIVE ? config.launch.creditLines : config.demo.creditLines;
+const usdcUnits = (n) => ethers.parseUnits(String(n), 6);
 const wad = (n) => ethers.parseEther(String(n));
 
 async function deploy(name, args = []) {
@@ -21,6 +24,7 @@ async function deploy(name, args = []) {
 }
 
 async function main() {
+  if (LIVE) assertLaunchable();
   const [deployer, ...rest] = await ethers.getSigners();
   const roles = REAL_ROLES
     ? {
@@ -40,9 +44,9 @@ async function main() {
   out.timelock = await timelock.getAddress();
 
   const env = LIVE ? liveEnv() : await localEnv(deployer);
-  out.usdg = env.usdg;
+  out.usdc = env.usdc;
 
-  // A live deploy can go out before $WELL exists (launching on Pons after the protocol is live): DrawdownRetire
+  // A live deploy can go out before $WELL exists (launching it after the protocol is live): DrawdownRetire
   // then starts without a token and the deployer sets it once with scripts/set-well-token.js. The local demo
   // always mints its own $WELL.
   const pendingWell = LIVE && !process.env.WELL_TOKEN_ADDRESS;
@@ -53,29 +57,29 @@ async function main() {
       : await deploy("WellToken", [roles.treasury, wad(config.launch.wellTokenSupply)]);
   out.wellToken = wellToken ? await wellToken.getAddress() : null;
   out.wellTokenSetter = pendingWell ? deployer.address : null;
-  if (pendingWell) console.log(`  ${"WellToken".padEnd(18)} not yet: set it after the Pons launch with scripts/set-well-token.js`);
+  if (pendingWell) console.log(`  ${"WellToken".padEnd(18)} not yet: set it after the $WELL launch with scripts/set-well-token.js`);
 
   const oracle = await deploy("WellOracle", [
     deployer.address,
     env.sequencerFeed,
-    env.usdgFeed,
-    config.chainlink.usdgMaxAge,
-    config.tokens.usdg.decimals,
+    env.usdcFeed,
+    config.priceFeeds.usdcMaxAge,
+    config.tokens.usdc.decimals,
   ]);
   out.oracle = await oracle.getAddress();
 
   const swap = LIVE
-    ? await deploy("V4SwapAdapter", [deployer.address, config.uniswap.poolManager, env.usdg])
+    ? await deploy("V4SwapAdapter", [deployer.address, config.uniswap.poolManager, env.usdc])
     : env.swap;
   out.swapAdapter = await swap.getAddress();
   if (LIVE) {
-    // Buy-and-burn route: fee token → USDG → native ETH → $WELL. The $WELL / ETH pool is a Pons launchpad pool
-    // (hooked), registered after $WELL graduates with scripts/register-well-pool.js; the hook and the hookless
-    // ETH / USDG leg are set now while the deployer still owns the adapter.
-    await (await swap.setHookAllowed(config.pons.hook, true)).wait();
-    const eth = config.uniswap.ethUsdgPool;
-    await (await swap.setPool({ currency0: ethers.ZeroAddress, currency1: env.usdg, fee: eth.fee, tickSpacing: eth.tickSpacing, hooks: ethers.ZeroAddress })).wait();
-    console.log(`  Pons hook allowed, ETH/USDG ${eth.fee}/${eth.tickSpacing} pool registered`);
+    // Buy-and-burn route: fee token → USDC → native HYPE → $WELL. $WELL launches on Montra, behind its LaunchHook
+    // and paired with HYPE. The hook and the hookless HYPE / USDC leg are set now while the deployer still owns the
+    // adapter; the $WELL pool itself is registered once $WELL exists, with scripts/register-well-pool.js.
+    if (config.wellPool.hook) await (await swap.setHookAllowed(config.wellPool.hook, true)).wait();
+    const h = config.uniswap.hypeUsdcPool;
+    await (await swap.setPool({ currency0: ethers.ZeroAddress, currency1: env.usdc, fee: h.fee, tickSpacing: h.tickSpacing, hooks: ethers.ZeroAddress })).wait();
+    console.log(`  ${config.wellPool.hook ? "Montra hook allowed, " : ""}HYPE/USDC ${h.fee}/${h.tickSpacing} pool registered`);
   }
 
   const drawdown = await deploy("DrawdownRetire", [
@@ -88,8 +92,8 @@ async function main() {
     pendingWell ? deployer.address : ethers.ZeroAddress,
   ]);
   out.drawdownRetire = await drawdown.getAddress();
-  // Small per-run buys: a fresh Pons pool holds a few ETH, so large buys move its price a lot.
-  await (await drawdown.setInputLimit(env.usdg, usdgUnits(config.launch.drawdownMaxUsdgPerRun))).wait();
+  // Small per-run buys: a young $WELL pool is thin, so large buys move its price a lot.
+  await (await drawdown.setInputLimit(env.usdc, usdcUnits(config.launch.drawdownMaxUsdcPerRun))).wait();
 
   const feeRouter = await deploy("FeeRouter", [out.timelock, drawdown]);
   out.feeRouter = await feeRouter.getAddress();
@@ -97,14 +101,14 @@ async function main() {
   const registry = await deploy("WellRegistry", [deployer.address]);
   out.registry = await registry.getAddress();
 
-  for (const ticker of config.launch.wells) {
+  for (const ticker of WELLS) {
     const t = env.equity[ticker];
-    await (await oracle.setFeed(t.address, t.feed, config.chainlink.equityMaxAge)).wait();
+    await (await oracle.setFeed(t.address, t.feed, config.priceFeeds.equityMaxAge)).wait();
     await (await drawdown.setInputLimit(t.address, wad(config.launch.drawdownMaxEquityPerRun))).wait();
 
     let position;
     if (LIVE) {
-      const key = poolKey(t.address, env.usdg, t.fee, t.tickSpacing);
+      const key = poolKey(t.address, env.usdc, t.fee, t.tickSpacing);
       await (await swap.setPool(key)).wait();
       position = await deploy("WellPositionV4", [
         config.uniswap.poolManager,
@@ -113,15 +117,15 @@ async function main() {
         oracle,
         key,
         t.address,
-        env.usdg,
+        env.usdc,
       ]);
     } else {
-      position = await deploy("MockPosition", [t.address, env.usdg, usdgUnits(t.price)]);
+      position = await deploy("MockPosition", [t.address, env.usdc, usdcUnits(t.price)]);
     }
 
     const well = await deploy("Well", [
       {
-        usdg: env.usdg,
+        usdc: env.usdc,
         equityToken: t.address,
         position: await position.getAddress(),
         oracle: out.oracle,
@@ -130,7 +134,7 @@ async function main() {
         admin: out.timelock,
         guardian: roles.guardian,
         keeper: roles.keeper,
-        heldValueCap: usdgUnits(config.launch.heldValueCapUsdg),
+        heldValueCap: usdcUnits(config.launch.heldValueCapUsdc),
       },
       `Stonkwell ${ticker} Well Share`,
       `w${ticker}`,
@@ -141,7 +145,7 @@ async function main() {
   }
 
   const cl = config.launch.creditLine;
-  for (const ticker of config.launch.creditLines) {
+  for (const ticker of CREDIT_LINES) {
     const desk = await deploy("BorrowDesk", [
       out.wells[ticker].well,
       out.feeRouter,
@@ -154,8 +158,8 @@ async function main() {
         slope2PerYear: wad(cl.rates.slope2PerYear),
         kinkUtilization: wad(cl.rates.kinkUtilization),
       },
-      usdgUnits(cl.supplyCapUsdg),
-      usdgUnits(cl.borrowCapUsdg),
+      usdcUnits(cl.supplyCapUsdc),
+      usdcUnits(cl.borrowCapUsdc),
       `Stonkwell ${ticker} Credit Line Share`,
       `cl${ticker}`,
     ]);
@@ -164,14 +168,14 @@ async function main() {
   }
 
   const basket = await deploy("BasketProgram", [
-    env.usdg,
+    env.usdc,
     deployer.address,
     roles.guardian,
     roles.keeper,
     "Stonkwell Basket Share",
     "pBASKET",
   ]);
-  for (const ticker of config.launch.wells) await (await basket.listWell(out.wells[ticker].well)).wait();
+  for (const ticker of WELLS) await (await basket.listWell(out.wells[ticker].well)).wait();
   await (await registry.list(basket, 2, "BASKET")).wait();
   out.basketProgram = await basket.getAddress();
 
@@ -218,72 +222,92 @@ function required(name) {
   return v;
 }
 
-function poolKey(equity, usdg, fee, tickSpacing) {
-  const [currency0, currency1] = BigInt(equity) < BigInt(usdg) ? [equity, usdg] : [usdg, equity];
+function poolKey(equity, usdc, fee, tickSpacing) {
+  const [currency0, currency1] = BigInt(equity) < BigInt(usdc) ? [equity, usdc] : [usdc, equity];
   return { currency0, currency1, fee, tickSpacing, hooks: ethers.ZeroAddress };
 }
 
+// Elysium has Uniswap v4 and USDC, but stock tokens and their price feeds are not live there yet. Refuse a
+// live deploy until config/elysium.json lists them, rather than deploying Wells with nothing to hold.
+function assertLaunchable() {
+  const problems = [];
+  if (!config.priceFeeds.usdcUsdFeed) problems.push("priceFeeds.usdcUsdFeed is not set");
+  if (config.launch.wells.length === 0) problems.push("launch.wells is empty");
+  for (const ticker of [...config.launch.wells, ...config.launch.creditLines]) {
+    const t = config.equityTokens[ticker];
+    if (!t || !ethers.isAddress(t.address || "")) problems.push(`equityTokens.${ticker}.address is missing`);
+    else if (!ethers.isAddress(t.priceFeed || "")) problems.push(`equityTokens.${ticker}.priceFeed is missing`);
+  }
+  for (const ticker of config.launch.creditLines) {
+    if (!config.launch.wells.includes(ticker)) problems.push(`credit line ${ticker} has no Well in launch.wells`);
+  }
+  if (problems.length) {
+    throw new Error(`Not ready to deploy on Elysium (config/elysium.json):\n  - ${problems.join("\n  - ")}`);
+  }
+}
+
 function liveEnv() {
-  const pools = require("../config/robinhood.pools.json");
+  const poolsFile = path.join(__dirname, "..", "config", "elysium.pools.json");
+  const pools = fs.existsSync(poolsFile) ? require(poolsFile) : {};
   const equity = {};
-  for (const [ticker, t] of Object.entries(config.equityTokens)) {
+  for (const ticker of config.launch.wells) {
+    const t = config.equityTokens[ticker];
     const p = pools[ticker] && pools[ticker].pool;
     equity[ticker] = {
       address: t.address,
-      feed: t.chainlinkFeed,
+      feed: t.priceFeed,
       name: t.name,
       fee: p ? p.fee : config.uniswap.defaultFee,
       tickSpacing: p ? p.tickSpacing : config.uniswap.defaultTickSpacing,
     };
   }
   return {
-    usdg: config.tokens.usdg.address,
-    usdgFeed: config.chainlink.usdgUsdFeed,
-    sequencerFeed: config.chainlink.sequencerUptimeFeed || ethers.ZeroAddress,
+    usdc: config.tokens.usdc.address,
+    usdcFeed: config.priceFeeds.usdcUsdFeed,
+    sequencerFeed: config.priceFeeds.sequencerUptimeFeed || ethers.ZeroAddress,
     equity,
   };
 }
 
-const DEMO_PRICES = { TSLA: 378.34, NVDA: 224.41, AAPL: 336.31, PLTR: 191.53, META: 778.25, GOOGL: 342.66, SPY: 766.89 };
-
 async function localEnv(deployer) {
-  console.log("Local demo: deploying mock USDG, Equity Tokens, feeds and swap venue");
-  const usdg = await deploy("MockERC20", ["Global Dollar", "USDG", 6]);
-  const usdgFeed = await deploy("MockAggregator", [8, 100_000_000]);
+  console.log("Local demo: deploying mock USDC, Equity Tokens, feeds and swap venue");
+  const usdc = await deploy("MockERC20", ["USD Coin", "USDC", 6]);
+  const usdcFeed = await deploy("MockAggregator", [8, 100_000_000]);
   const swap = await deploy("MockSwapAdapter");
-  await (await usdg.mint(swap, usdgUnits(100_000_000))).wait();
+  await (await usdc.mint(swap, usdcUnits(100_000_000))).wait();
   const equity = {};
-  for (const ticker of config.launch.wells) {
-    const price = DEMO_PRICES[ticker];
-    const token = await deploy("MockStockToken", [`${config.equityTokens[ticker].name} Equity Token`, ticker]);
+  for (const ticker of config.demo.wells) {
+    const price = config.demo.prices[ticker];
+    const name = config.demo.names[ticker];
+    const token = await deploy("MockStockToken", [`${name} Stock Token`, ticker]);
     const feed = await deploy("MockAggregator", [8, Math.round(price * 1e8)]);
     await (await token.mint(swap, wad(1_000_000))).wait();
-    await (await swap.setRate(token, usdg, (usdgUnits(price) * 10n ** 18n) / 10n ** 18n)).wait();
-    await (await swap.setRate(usdg, token, (10n ** 36n) / usdgUnits(price))).wait();
-    equity[ticker] = { address: await token.getAddress(), feed: await feed.getAddress(), name: config.equityTokens[ticker].name, price, token };
+    await (await swap.setRate(token, usdc, (usdcUnits(price) * 10n ** 18n) / 10n ** 18n)).wait();
+    await (await swap.setRate(usdc, token, (10n ** 36n) / usdcUnits(price))).wait();
+    equity[ticker] = { address: await token.getAddress(), feed: await feed.getAddress(), name, price, token };
   }
-  return { usdg: await usdg.getAddress(), usdgToken: usdg, usdgFeed: await usdgFeed.getAddress(), sequencerFeed: ethers.ZeroAddress, swap, equity };
+  return { usdc: await usdc.getAddress(), usdcToken: usdc, usdcFeed: await usdcFeed.getAddress(), sequencerFeed: ethers.ZeroAddress, swap, equity };
 }
 
 async function seedLocal(out, env, basket, [, , keeper, demoUser]) {
   console.log("Seeding demo balances and positions");
-  const usdg = env.usdgToken;
-  await (await usdg.mint(demoUser.address, usdgUnits(250_000))).wait();
-  await (await basket.setHeldValueCap(usdgUnits(100_000))).wait();
+  const usdc = env.usdcToken;
+  await (await usdc.mint(demoUser.address, usdcUnits(250_000))).wait();
+  await (await basket.setHeldValueCap(usdcUnits(100_000))).wait();
   for (const [ticker, w] of Object.entries(out.wells)) {
     const well = await ethers.getContractAt("Well", w.well);
-    await (await usdg.connect(demoUser).approve(well, usdgUnits(5_000))).wait();
-    await (await well.connect(demoUser).deposit(usdgUnits(5_000), demoUser.address)).wait();
-    await (await well.connect(keeper).rebalance(-600, 600, true, usdgUnits(2_500), "0x")).wait();
+    await (await usdc.connect(demoUser).approve(well, usdcUnits(5_000))).wait();
+    await (await well.connect(demoUser).deposit(usdcUnits(5_000), demoUser.address)).wait();
+    await (await well.connect(keeper).rebalance(-600, 600, true, usdcUnits(2_500), "0x")).wait();
     const position = await ethers.getContractAt("MockPosition", w.position);
     const price = env.equity[ticker].price;
-    await (await position.accrueFees(wad((25 / price).toFixed(6)), usdgUnits(25))).wait();
+    await (await position.accrueFees(wad((25 / price).toFixed(6)), usdcUnits(25))).wait();
     await (await well.harvest()).wait();
   }
   for (const [, desk] of Object.entries(out.creditLines)) {
     const d = await ethers.getContractAt("BorrowDesk", desk);
-    await (await usdg.connect(demoUser).approve(d, usdgUnits(8_000))).wait();
-    await (await d.connect(demoUser).deposit(usdgUnits(8_000), demoUser.address)).wait();
+    await (await usdc.connect(demoUser).approve(d, usdcUnits(8_000))).wait();
+    await (await d.connect(demoUser).deposit(usdcUnits(8_000), demoUser.address)).wait();
   }
   out.demoUser = demoUser.address;
 }

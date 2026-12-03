@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Address } from "viem";
 import { useWellStats, useYieldRate } from "@/hooks/useWell";
-import { fmtUsdg } from "@/lib/format";
+import { fmtUsdc } from "@/lib/format";
 import { Pill } from "./ui";
 
 export function WellCard({ ticker, name, well, soon }: { ticker: string; name: string; well?: Address; soon?: boolean }) {
@@ -17,7 +17,7 @@ export function WellCard({ ticker, name, well, soon }: { ticker: string; name: s
         <div className="well-card-head">
           <div>
             <div className="ticker">{ticker}</div>
-            <div className="muted small">{name} / USDG</div>
+            <div className="muted small">{name} / USDC</div>
           </div>
           <Pill tone="muted">Soon</Pill>
         </div>
@@ -30,7 +30,7 @@ export function WellCard({ ticker, name, well, soon }: { ticker: string; name: s
       <div className="well-card-head">
         <div>
           <div className="ticker">{ticker}</div>
-          <div className="muted small">{name} / USDG</div>
+          <div className="muted small">{name} / USDC</div>
         </div>
         {!well ? (
           <Pill tone="muted">Launching</Pill>
@@ -45,7 +45,7 @@ export function WellCard({ ticker, name, well, soon }: { ticker: string; name: s
       <div className="well-card-stats">
         <div>
           <div className="label">Held value</div>
-          <div className="stat-value small">{well ? fmtUsdg(s.heldValue, 0) : "—"}</div>
+          <div className="stat-value small">{well ? fmtUsdc(s.heldValue, 0) : "—"}</div>
         </div>
         <div>
           <div className="label">Yield rate</div>
@@ -58,7 +58,7 @@ export function WellCard({ ticker, name, well, soon }: { ticker: string; name: s
             <div style={{ width: `${Math.min(fill, 100)}%` }} />
           </div>
           <div className="cap-note">
-            {fill.toFixed(0)}% of {fmtUsdg(s.cap, 0)} cap
+            {fill.toFixed(0)}% of {fmtUsdc(s.cap, 0)} cap
           </div>
         </div>
       )}

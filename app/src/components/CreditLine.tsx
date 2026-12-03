@@ -6,14 +6,14 @@ import { useAccount, useReadContracts } from "wagmi";
 import { borrowDeskAbi, wellAbi } from "@/generated/abis";
 import { explorerAddress } from "@/lib/chains";
 import { useDeployment } from "@/lib/deployment";
-import { fmtAmount, fmtBps, fmtHealth, fmtUsdg, fmtWadPct, safeParse, USDG_DECIMALS, WELL_SHARE_DECIMALS } from "@/lib/format";
+import { fmtAmount, fmtBps, fmtHealth, fmtUsdc, fmtWadPct, safeParse, USDC_DECIMALS, WELL_SHARE_DECIMALS } from "@/lib/format";
 import { TxStatus, useTx } from "./Tx";
 import { AmountInput, Pill, Stat, Tabs } from "./ui";
 
 const TABS = ["Lend", "Withdraw", "Pledge", "Borrow", "Repay", "Release"] as const;
 type Tab = (typeof TABS)[number];
 
-export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk: Address; well: Address; usdg: Address }) {
+export function CreditLine({ ticker, desk, well, usdc }: { ticker: string; desk: Address; well: Address; usdc: Address }) {
   const { address } = useAccount();
   const { chainId } = useDeployment();
   const d = { address: desk, abi: borrowDeskAbi, chainId } as const;
@@ -45,7 +45,7 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
       { ...d, functionName: "borrowable", args: [address!] },
       { ...d, functionName: "healthFactor", args: [address!] },
       { address: well, abi: wellAbi, chainId, functionName: "balanceOf", args: [address!] },
-      { address: usdg, abi: erc20Abi, chainId, functionName: "balanceOf", args: [address!] },
+      { address: usdc, abi: erc20Abi, chainId, functionName: "balanceOf", args: [address!] },
       { ...d, functionName: "maxDeposit", args: [address!] },
     ],
   });
@@ -61,7 +61,7 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
   const borrowable = g<bigint>(a, 4);
   const health = g<bigint>(a, 5);
   const wellShares = g<bigint>(a, 6);
-  const usdgBal = g<bigint>(a, 7);
+  const usdcBal = g<bigint>(a, 7);
   const maxDeposit = g<bigint>(a, 8);
   const totalPledged = g<bigint>(data, 10);
   const wellSupply = g<bigint>(data, 11);
@@ -76,14 +76,14 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
   const [amount, setAmount] = useState("");
   const tx = useTx();
   const isShares = tab === "Pledge" || tab === "Release";
-  const decimals = isShares ? WELL_SHARE_DECIMALS : USDG_DECIMALS;
+  const decimals = isShares ? WELL_SHARE_DECIMALS : USDC_DECIMALS;
   const parsed = safeParse(amount, decimals);
   const limit: bigint | undefined = {
-    Lend: min(usdgBal, maxDeposit),
+    Lend: min(usdcBal, maxDeposit),
     Withdraw: lent,
     Pledge: min(wellShares, pledgeRoom),
     Borrow: borrowable,
-    Repay: min(debt, usdgBal),
+    Repay: min(debt, usdcBal),
     Release: pledged,
   }[tab];
 
@@ -93,7 +93,7 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
     const w = tx.writeContractAsync;
     const actions: Record<Tab, () => Promise<void>> = {
       Lend: () => tx.run("Lending", async ({ ensureAllowance }) => {
-        await ensureAllowance(usdg, desk, parsed);
+        await ensureAllowance(usdc, desk, parsed);
         return w({ ...d, functionName: "deposit", args: [parsed, me] });
       }),
       Withdraw: () => tx.run("Withdrawing", () => w({ ...d, functionName: "withdraw", args: [parsed, me, me] })),
@@ -106,7 +106,7 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
         // Interest accrues until the tx lands, so repaying the displayed debt would leave dust that blocks
         // Release. Repaying in full sends maxUint256 (the desk caps it at debtOf) with a small allowance buffer.
         const full = debt !== undefined && parsed >= debt;
-        await ensureAllowance(usdg, desk, full ? parsed + parsed / 1000n + 1n : parsed);
+        await ensureAllowance(usdc, desk, full ? parsed + parsed / 1000n + 1n : parsed);
         return w({ ...d, functionName: "repay", args: [full ? maxUint256 : parsed, me] });
       }),
       Release: () => tx.run("Releasing", () => w({ ...d, functionName: "release", args: [parsed, me] })),
@@ -144,15 +144,15 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
           <div>
             <h2>{ticker} Credit Line</h2>
             <p className="small" style={{ margin: "0.3rem 0 0" }}>
-              Lend USDG to earn interest, or pledge w{ticker} and borrow USDG against it.{" "}
+              Lend USDC to earn interest, or pledge w{ticker} and borrow USDC against it.{" "}
               <a href={explorerAddress(desk)} target="_blank" rel="noreferrer">Contract ↗</a>
             </p>
           </div>
           {paused ? <Pill tone="warn">Paused</Pill> : <Pill tone="ok">Open</Pill>}
         </div>
         <div className="strip" style={{ marginTop: "1.1rem" }}>
-          <Stat label="Supplied" value={fmtUsdg(g<bigint>(data, 0), 0)} hint={`of ${fmtUsdg(g<bigint>(data, 7), 0)} cap`} />
-          <Stat label="Borrowed" value={fmtUsdg(g<bigint>(data, 1), 0)} hint={`of ${fmtUsdg(g<bigint>(data, 8), 0)} cap · ${fmtWadPct(g<bigint>(data, 3), 0)} used`} />
+          <Stat label="Supplied" value={fmtUsdc(g<bigint>(data, 0), 0)} hint={`of ${fmtUsdc(g<bigint>(data, 7), 0)} cap`} />
+          <Stat label="Borrowed" value={fmtUsdc(g<bigint>(data, 1), 0)} hint={`of ${fmtUsdc(g<bigint>(data, 8), 0)} cap · ${fmtWadPct(g<bigint>(data, 3), 0)} used`} />
           <Stat label="Borrow rate" value={fmtWadPct(g<bigint>(data, 4))} hint="variable, per year" />
           <Stat label="Lend rate" value={fmtWadPct(g<bigint>(data, 5))} hint="variable, per year" />
         </div>
@@ -163,10 +163,10 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
       <div className="grid-2">
         <div className="card">
           <h3>Your Credit Line</h3>
-          <div className="kv"><span>Lent</span><span>{fmtUsdg(lent)}</span></div>
-          <div className="kv"><span>Pledged</span><span>{fmtAmount(pledged, WELL_SHARE_DECIMALS, 2)} w{ticker} ({fmtUsdg(collateral)})</span></div>
-          <div className="kv"><span>Debt</span><span>{fmtUsdg(debt)}</span></div>
-          <div className="kv"><span>Can still borrow</span><span>{fmtUsdg(borrowable)}</span></div>
+          <div className="kv"><span>Lent</span><span>{fmtUsdc(lent)}</span></div>
+          <div className="kv"><span>Pledged</span><span>{fmtAmount(pledged, WELL_SHARE_DECIMALS, 2)} w{ticker} ({fmtUsdc(collateral)})</span></div>
+          <div className="kv"><span>Debt</span><span>{fmtUsdc(debt)}</span></div>
+          <div className="kv"><span>Can still borrow</span><span>{fmtUsdc(borrowable)}</span></div>
           <div style={{ marginTop: "1rem" }}>
             <div className="label">
               Health · <span className={health !== undefined && health < 11n * 10n ** 17n ? "danger" : undefined}>{fmtHealth(health)}</span>
@@ -186,7 +186,7 @@ export function CreditLine({ ticker, desk, well, usdg }: { ticker: string; desk:
           <AmountInput
             value={amount}
             onChange={setAmount}
-            symbol={isShares ? `w${ticker}` : "USDG"}
+            symbol={isShares ? `w${ticker}` : "USDC"}
             max={limit !== undefined ? fmtAmount(limit, decimals, 2) : undefined}
             onMax={limit !== undefined ? () => setAmount(formatUnits(limit, decimals)) : undefined}
           />

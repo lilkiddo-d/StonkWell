@@ -1,10 +1,10 @@
 # Stonkwell keeper
 
-A small Node.js bot (ethers v6, CommonJS) that performs the protocol's routine keeper duties on a loop:
+A small Node.js bot (ethers v6, CommonJS) that performs the protocol's routine keeper duties on Elysium, on a loop:
 
 | # | Duty | Contract call | Who may call |
 |---|------|---------------|--------------|
-| 1 | Keep each Well's range around the Chainlink price | `Well.rebalance(tickLower, tickUpper, sellUsdg, swapAmount, route)` | `KEEPER_ROLE` |
+| 1 | Keep each Well's range around the oracle price | `Well.rebalance(tickLower, tickUpper, sellUsdc, swapAmount, route)` | `KEEPER_ROLE` |
 | 2 | Collect swap fees | `Well.harvest()` | anyone |
 | 3 | Claim Credit Line reserves | `BorrowDesk.claimReserves()` | anyone |
 | 4 | Forward the protocol share | `FeeRouter.routeMany(tokens)` | anyone |
@@ -31,8 +31,8 @@ cd ../keeper && npm install
 |---|---|---|
 | `KEEPER_PRIVATE_KEY` | none | Keeper wallet key (hex, with or without `0x`). Only read from the environment, never logged. Required when `DRY_RUN=0`. |
 | `DRY_RUN` | dry run | **Only `DRY_RUN=0` sends transactions.** Anything else simulates every call and logs what it would send. |
-| `RPC_URL` | `https://rpc.mainnet.chain.robinhood.com` | JSON-RPC endpoint. |
-| `KEEPER_NETWORK` | `robinhood` | Picks `contracts/deployments/<name>.json`. |
+| `RPC_URL` | `https://rpc.elysium.kinetiq.xyz` | JSON-RPC endpoint. |
+| `KEEPER_NETWORK` | `elysium` | Picks `contracts/deployments/<name>.json`. |
 | `KEEPER_ADDRESS` | `roles.keeper` from the deployment | Address to simulate from in a dry run without a key. |
 | `KEEPER_CONFIG` | none | JSON file deep-merged over `config.json`. |
 | `LOOP_INTERVAL_SECONDS` | `loopIntervalSeconds` in config | Seconds between cycles. |
@@ -43,7 +43,7 @@ cd ../keeper && npm install
 ## Running
 
 ```bash
-# Dry run against mainnet (no key needed; simulates from roles.keeper)
+# Dry run against Elysium (no key needed; simulates from roles.keeper)
 node src/index.js --once
 
 # Live, looping every loopIntervalSeconds
@@ -91,20 +91,20 @@ WantedBy=multi-user.target
 | `wells.only` | `[]` (all) | Restrict to these tickers. |
 | `rebalance.halfWidthTicks` | 1200 | New range is about ±this many ticks (±12.7%) around the oracle price, snapped out to the pool's tick spacing. |
 | `rebalance.edgeThresholdPct` | 15 | Rebalance when the pool tick is within this % of the range width from either edge, or outside it. |
-| `rebalance.maxIdlePct` | 25 | Also rebalance when USDG/equity idle in the Well (e.g. new deposits, which are not placed automatically) exceeds this % of Held Value. `0` disables. |
-| `rebalance.minIdleUsdg` | 10 | Ignore idle value below this. |
-| `rebalance.minSwapUsdg` | 5 | Skip the pre-rebalance swap when smaller than this. |
-| `rebalance.routes` | `{}` | Per ticker, a hop list written USDG → … → equity (reversed for equity sales). Empty = the adapter's registered direct pool. |
+| `rebalance.maxIdlePct` | 25 | Also rebalance when USDC/equity idle in the Well (e.g. new deposits, which are not placed automatically) exceeds this % of Held Value. `0` disables. |
+| `rebalance.minIdleUsdc` | 10 | Ignore idle value below this. |
+| `rebalance.minSwapUsdc` | 5 | Skip the pre-rebalance swap when smaller than this. |
+| `rebalance.routes` | `{}` | Per ticker, a hop list written USDC → … → equity (reversed for equity sales). Empty = the adapter's registered direct pool. |
 | `harvest.intervalSeconds` | 21600 | Minimum time between harvests of one Well. |
-| `harvest.minFeesUsdg` | 0 | Wait until pending fees are worth at least this. |
+| `harvest.minFeesUsdc` | 0 | Wait until pending fees are worth at least this. |
 | `feeRouter.enabled` | true | Route every non-zero fee token each cycle. |
 | `drawdown.slippageBps` | 200 | `minWellOut = quote × (1 − slippage)`. |
-| `drawdown.defaultRoute` | `["IN","USDG","ETH","WELL"]` | Hop list for every fee token (see below). |
-| `drawdown.routes` | `{}` | Per-token override, keyed by ticker (`"META"`), `"USDG"` or token address. |
+| `drawdown.defaultRoute` | `["IN","USDC","HYPE","WELL"]` | Hop list for every fee token (see below). $WELL trades on Montra against native HYPE, so fees go USDC → HYPE → $WELL. |
+| `drawdown.routes` | `{}` | Per-token override, keyed by ticker (`"META"`), `"USDC"` or token address. |
 | `borrowDesk.claimReserves` | true | Call `claimReserves()` every `claimIntervalSeconds` (86400). |
-| `borrowDesk.logUnhealthy` | false | Scan `Borrowed` events from `scanFromBlock` in `scanChunkBlocks` chunks and warn about accounts with health factor < 1. Set `scanFromBlock` to the BorrowDesk deploy block before enabling on mainnet. |
+| `borrowDesk.logUnhealthy` | false | Scan `Borrowed` events from `scanFromBlock` in `scanChunkBlocks` chunks and warn about accounts with health factor < 1. Set `scanFromBlock` to the BorrowDesk deploy block before enabling it on Elysium. |
 
-**Route hops** are addresses or names: `IN` (the token being sold), `USDG`, `ETH`/`NATIVE` (address(0), native ETH in Uniswap v4), `WELL`, or a Well ticker such as `META`. Consecutive duplicates collapse, so the default route is `USDG → ETH → WELL` for USDG and `META → USDG → ETH → WELL` for META. `"default"` or `[]` sends an empty route (`0x`), which makes the swap adapter use its registered direct pool (or two hops via USDG). A route is sent as `abi.encode(address[])`, the format `V4SwapAdapter.swap` decodes.
+**Route hops** are addresses or names: `IN` (the token being sold), `USDC`, `HYPE`/`NATIVE` (address(0), native HYPE in Uniswap v4), `WELL`, or a Well ticker such as `META`. Consecutive duplicates collapse, so the default route is `USDC → WELL` for USDC and `META → USDC → WELL` for META. `"default"` or `[]` sends an empty route (`0x`), which makes the swap adapter use its registered direct pool (or two hops via USDC). A route is sent as `abi.encode(address[])`, the format `V4SwapAdapter.swap` decodes.
 
 ## What each duty does
 
@@ -112,8 +112,8 @@ WantedBy=multi-user.target
 
 Skipped (logged) when the Well is paused, the keeper lacks the role, or the position is a mock without v4 views. Otherwise:
 
-1. `Well.priceFresh()` false → **log and skip**. This is normal outside US market hours and on weekends: the Chainlink equity feeds stop and `rebalance` would revert `Unpriced`.
-2. Pool vs oracle: `WellPositionV4.spotUsdgValue(1 unit)` vs `WellOracle.usdgValue(1 unit)`. If the gap is above `Well.maxPoolDeviationBps` (default 2%), `rebalance` would revert `PoolDeviation`, so the keeper logs a warning and skips. It cannot fix this itself: the pool must be arbitraged back.
+1. `Well.priceFresh()` false → **log and skip**. This is normal outside US market hours and on weekends: the stock price feeds stop and `rebalance` would revert `Unpriced`.
+2. Pool vs oracle: `WellPositionV4.spotUsdcValue(1 unit)` vs `WellOracle.usdcValue(1 unit)`. If the gap is above `Well.maxPoolDeviationBps` (default 2%), `rebalance` would revert `PoolDeviation`, so the keeper logs a warning and skips. It cannot fix this itself: the pool must be arbitraged back.
 3. Trigger: no active range with value to place, pool tick outside the range or within `edgeThresholdPct` of an edge, or idle balance above `maxIdlePct`. If the oracle-centred range equals the current range, it skips rather than churning.
 4. New range: centred on the oracle price's tick, ±`halfWidthTicks`, aligned to the pool's `tickSpacing`.
 5. Swap size: the value split the new range needs at the pool price, from `Well.holdings()` valued by the oracle. `Well` enforces `maxSwapLossBps` (default 1%) against the oracle on that swap, so the keeper simulates the full swap, then 1/2, 1/4 and finally no swap, and sends the first size that passes.
@@ -122,7 +122,7 @@ Skipped (logged) when the Well is paused, the keeper lacks the role, or the posi
 
 ### 2. Harvest (per Well)
 
-There is no pending-fee view, so the keeper simulates `position.collectFees()` as the Well (an `eth_call` with `from = Well`), which returns exactly what `harvest()` would collect. It harvests when that is non-zero (and above `minFeesUsdg`), at most once per `intervalSeconds`. If the simulation fails it harvests unconditionally on the interval.
+There is no pending-fee view, so the keeper simulates `position.collectFees()` as the Well (an `eth_call` with `from = Well`), which returns exactly what `harvest()` would collect. It harvests when that is non-zero (and above `minFeesUsdc`), at most once per `intervalSeconds`. If the simulation fails it harvests unconditionally on the interval.
 
 ### 3. BorrowDesk reserves
 
@@ -130,7 +130,7 @@ There is no pending-fee view, so the keeper simulates `position.collectFees()` a
 
 ### 4. FeeRouter
 
-Checks the router's balance of USDG and every Well's Equity Token and calls `routeMany` with the non-zero ones. Runs after harvests and reserve claims so the same cycle forwards them.
+Checks the router's balance of USDC and every Well's stock token and calls `routeMany` with the non-zero ones. Runs after harvests and reserve claims so the same cycle forwards them.
 
 ### 5. Drawdown and retire (needs `KEEPER_ROLE`)
 
@@ -138,11 +138,11 @@ Checks the router's balance of USDG and every Well's Equity Token and calls `rou
 - Candidates: every fee token DrawdownRetire holds with a non-zero `maxInputPerRun`, sized `min(balance, maxInputPerRun)`, largest oracle value first. A held token with no input limit is logged as a governance to-do.
 - Quote: `drawdown.staticCall(token, amount, 1, route)` from the keeper returns the $WELL the real swap delivers; `minWellOut = quote × (1 − slippageBps)`. The keeper then sends `drawdown(token, amount, minWellOut, route)`. If a token's quote reverts it logs the reason and tries the next one.
 
-> **$WELL on Pons.** $WELL trades in a Uniswap v4 pool paired with **native ETH** behind the **Pons launchpad hook**. The swap adapter allows that hook and the ETH hop, and the deploy script registers the ETH/USDG leg, but the $WELL/ETH pool itself only exists once $WELL graduates on Pons. Until it is registered (`contracts/scripts/register-well-pool.js`), the quote for the default route `… → ETH → WELL` reverts (`InvalidRoute()`), and the keeper logs `quote failed, skipping this token` on each cycle and carries on; nothing is sent. Once the pool is registered, drawdowns start on the next cycle without keeper changes. Pons pools are small at graduation, so keep `DrawdownRetire.maxInputPerRun` modest: on a fork, a 500 USDG buy moved a fresh Pons pool ~23% off spot.
+> **The $WELL pool.** Drawdowns need a route into $WELL on the swap adapter. Until the $WELL pool is registered (`contracts/scripts/register-well-pool.js`, which reads `wellPool` from `contracts/config/elysium.json`), the quote reverts (`InvalidRoute()`), and the keeper logs `quote failed, skipping this token` on each cycle and carries on; nothing is sent. Once the pool is registered, drawdowns start on the next cycle without keeper changes. $WELL trades on Montra against native HYPE, so the default route is `IN → USDC → HYPE → WELL`; the deploy registers the hookless HYPE/USDC pool and allows the Montra hook. A young $WELL pool is thin, so keep `DrawdownRetire.maxInputPerRun` modest (250 USDC per run at launch).
 
 ## Not automated
 
-- **Liquidations.** v1 only reports unhealthy accounts (`borrowDesk.logUnhealthy`). Liquidating needs USDG inventory and a plan for the seized Well shares; do it manually (`BorrowDesk.liquidate`) or build it later.
+- **Liquidations.** v1 only reports unhealthy accounts (`borrowDesk.logUnhealthy`). Liquidating needs USDC inventory and a plan for the seized Well shares; do it manually (`BorrowDesk.liquidate`) or build it later.
 - **BasketProgram `allocate` / `deallocate`.** TODO: how much of the Basket goes into which Well is a governance decision, not a routine duty. Add a duty here once there is a policy (target weights, rebalance bands) to encode.
 - **Timelock/governance actions** (input limits, risk limits, unpausing). The keeper warns when it sees one is needed (e.g. `maxInputPerRun` is 0 for a held token).
 
@@ -164,12 +164,12 @@ npm run smoke
 
 `npm run smoke` accrues fees on the mock positions, gives the mock swap venue $WELL, opens a borrow so reserves build, then runs the keeper with `DRY_RUN=1` (asserts nothing changed) and `DRY_RUN=0` (asserts every Well harvested, reserves claimed, FeeRouter emptied, $WELL retired, exactly one drawdown per interval, the key never printed), plus a rate-limit rerun, a next-interval drawdown and an unhealthy-account report. It refuses to run on anything but chainId 31337 and uses Hardhat's public dev account #3 (the local keeper). Delete `contracts/deployments/keeper.json` afterwards if you do not want it around.
 
-The local demo uses `MockPosition`, which has no Uniswap v4 views, so rebalancing is covered by the unit tests only. Try it on a mainnet fork or testnet deployment in `DRY_RUN` before going live.
+The local demo uses `MockPosition`, which has no Uniswap v4 views, so rebalancing is covered by the unit tests only. Try it against the Elysium deployment in `DRY_RUN` before going live.
 
 ## Safety notes
 
 - Default is dry run. Nothing is sent unless `DRY_RUN=0` is set explicitly.
-- The keeper key only holds `KEEPER_ROLE` (rebalance, drawdown) plus gas money. Keep little ETH on it. On-chain limits bound what a compromised keeper can do: registered pools only, `maxSwapLossBps` on rebalances, `maxInputPerRun` and `minInterval` on drawdowns, and the guardian can pause Wells and halt drawdowns.
+- The keeper key only holds `KEEPER_ROLE` (rebalance, drawdown) plus gas money. Keep little HYPE on it. On-chain limits bound what a compromised keeper can do: registered pools only, `maxSwapLossBps` on rebalances, `maxInputPerRun` and `minInterval` on drawdowns, and the guardian can pause Wells and halt drawdowns.
 - The key is read only from `KEEPER_PRIVATE_KEY` and never logged. The RPC URL's credentials (`https://user:pass@...`) are masked in the startup log, but prefer a URL without secrets in it.
 - `minWellOut` comes from a simulation in the same block the transaction is built in, so it protects against the price moving before inclusion, not against a pool that is already manipulated. `maxInputPerRun` is the real bound on drawdown losses; keep it small relative to the $WELL pool's depth.
 - Stale prices on weekends are expected and logged at info level; persistent `PoolDeviation` or quote failures during market hours are worth an alert.

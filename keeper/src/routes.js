@@ -1,10 +1,10 @@
 // Swap routes from config. A route is a list of hops; each hop is an address or a name:
 //   "IN"          the token being sold
-//   "USDG"        deployment usdg
-//   "ETH"/"NATIVE" native ETH, address(0) in Uniswap v4
+//   "USDC"        deployment usdc
+//   "HYPE"/"NATIVE" native HYPE, address(0) in Uniswap v4
 //   "WELL"        deployment wellToken
 //   "<TICKER>"    that Well's Equity Token, e.g. "META"
-// Consecutive duplicates collapse, so ["IN","USDG","ETH","WELL"] for USDG itself is USDG -> ETH -> WELL.
+// Consecutive duplicates collapse, so ["IN","USDC","HYPE","WELL"] for USDC itself is USDC -> HYPE -> WELL.
 // An empty list (or the string "default") encodes as "0x": the swap adapter's own default path.
 // Otherwise the route is abi.encode(address[] path), the format V4SwapAdapter.swap decodes.
 const { ethers } = require("ethers");
@@ -16,8 +16,8 @@ function resolveHop(ctx, hop, tokenIn) {
     if (!tokenIn) throw new Error(`route hop "IN" needs a token being sold`);
     return tokenIn;
   }
-  if (name === "USDG") return ethers.getAddress(ctx.dep.usdg);
-  if (name === "ETH" || name === "NATIVE") return ethers.ZeroAddress;
+  if (name === "USDC") return ethers.getAddress(ctx.dep.usdc);
+  if (name === "HYPE" || name === "NATIVE") return ethers.ZeroAddress;
   if (name === "WELL") return ethers.getAddress(ctx.dep.wellToken);
   const well = ctx.dep.wells && ctx.dep.wells[name];
   if (well) return ethers.getAddress(well.equityToken);

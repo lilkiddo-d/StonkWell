@@ -1,14 +1,14 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, baseFixture, deployWell } = require("./fixtures");
+const { USDC, baseFixture, deployWell } = require("./fixtures");
 
 describe("BasketProgram", function () {
   async function basketFixture() {
     const ctx = await baseFixture();
     const tsla = await deployWell(ctx, "TSLA", 250);
     const basket = await ethers.deployContract("BasketProgram", [
-      ctx.usdg,
+      ctx.usdc,
       ctx.admin.address,
       ctx.guardian.address,
       ctx.keeper.address,
@@ -23,36 +23,36 @@ describe("BasketProgram", function () {
   it("launches closed until the admin sets a Held Value cap", async function () {
     const ctx = await loadFixture(basketFixture);
     expect(await ctx.basket.maxDeposit(ctx.alice)).to.equal(0);
-    await ctx.basket.connect(ctx.admin).setHeldValueCap(USDG(100_000));
-    expect(await ctx.basket.maxDeposit(ctx.alice)).to.equal(USDG(100_000));
+    await ctx.basket.connect(ctx.admin).setHeldValueCap(USDC(100_000));
+    expect(await ctx.basket.maxDeposit(ctx.alice)).to.equal(USDC(100_000));
   });
 
   it("spreads capital across Wells within the allocation ceiling", async function () {
     const ctx = await loadFixture(basketFixture);
-    await ctx.basket.connect(ctx.admin).setHeldValueCap(USDG(100_000));
-    await ctx.usdg.connect(ctx.alice).approve(ctx.basket, USDG(10_000));
-    await ctx.basket.connect(ctx.alice).deposit(USDG(10_000), ctx.alice.address);
+    await ctx.basket.connect(ctx.admin).setHeldValueCap(USDC(100_000));
+    await ctx.usdc.connect(ctx.alice).approve(ctx.basket, USDC(10_000));
+    await ctx.basket.connect(ctx.alice).deposit(USDC(10_000), ctx.alice.address);
 
-    await ctx.basket.connect(ctx.keeper).allocate(ctx.amd.well, USDG(4_000));
-    await ctx.basket.connect(ctx.keeper).allocate(ctx.tsla.well, USDG(4_000));
-    await expect(ctx.basket.connect(ctx.keeper).allocate(ctx.amd.well, USDG(1_000))).to.be.revertedWithCustomError(
+    await ctx.basket.connect(ctx.keeper).allocate(ctx.amd.well, USDC(4_000));
+    await ctx.basket.connect(ctx.keeper).allocate(ctx.tsla.well, USDC(4_000));
+    await expect(ctx.basket.connect(ctx.keeper).allocate(ctx.amd.well, USDC(1_000))).to.be.revertedWithCustomError(
       ctx.basket,
       "OverAllocated"
     );
-    expect(await ctx.basket.totalAssets()).to.be.closeTo(USDG(10_000), 2n);
-    expect(await ctx.basket.maxWithdraw(ctx.alice)).to.equal(USDG(2_000));
+    expect(await ctx.basket.totalAssets()).to.be.closeTo(USDC(10_000), 2n);
+    expect(await ctx.basket.maxWithdraw(ctx.alice)).to.equal(USDC(2_000));
   });
 
-  it("redeems in kind into idle USDG plus Well shares", async function () {
+  it("redeems in kind into idle USDC plus Well shares", async function () {
     const ctx = await loadFixture(basketFixture);
-    await ctx.basket.connect(ctx.admin).setHeldValueCap(USDG(100_000));
-    await ctx.usdg.connect(ctx.alice).approve(ctx.basket, USDG(10_000));
-    await ctx.basket.connect(ctx.alice).deposit(USDG(10_000), ctx.alice.address);
-    await ctx.basket.connect(ctx.keeper).allocate(ctx.amd.well, USDG(4_000));
+    await ctx.basket.connect(ctx.admin).setHeldValueCap(USDC(100_000));
+    await ctx.usdc.connect(ctx.alice).approve(ctx.basket, USDC(10_000));
+    await ctx.basket.connect(ctx.alice).deposit(USDC(10_000), ctx.alice.address);
+    await ctx.basket.connect(ctx.keeper).allocate(ctx.amd.well, USDC(4_000));
 
     const half = (await ctx.basket.balanceOf(ctx.alice)) / 2n;
     await ctx.basket.connect(ctx.alice).redeemInKind(half, ctx.bob.address, ctx.alice.address);
-    expect(await ctx.usdg.balanceOf(ctx.bob)).to.be.closeTo(USDG(1_000_000 + 3_000), 2n);
-    expect(await ctx.amd.well.convertToAssets(await ctx.amd.well.balanceOf(ctx.bob))).to.be.closeTo(USDG(2_000), 2n);
+    expect(await ctx.usdc.balanceOf(ctx.bob)).to.be.closeTo(USDC(1_000_000 + 3_000), 2n);
+    expect(await ctx.amd.well.convertToAssets(await ctx.amd.well.balanceOf(ctx.bob))).to.be.closeTo(USDC(2_000), 2n);
   });
 });

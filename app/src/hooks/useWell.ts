@@ -44,16 +44,16 @@ export function useWellStats(well: Address | undefined) {
     sharePrice: r<bigint>(5),
     protocolShareBps: r<number>(6),
     equityHeld: holdings?.[0],
-    usdgHeld: holdings?.[1],
+    usdcHeld: holdings?.[1],
     equityToken: r<Address>(8),
     oracle: r<Address>(9),
   };
 }
 
-export function useWellAccount(well: Address | undefined, usdg: Address | undefined) {
+export function useWellAccount(well: Address | undefined, usdc: Address | undefined) {
   const { address } = useAccount();
   const { chainId } = useDeployment();
-  const enabled = Boolean(well && usdg && address);
+  const enabled = Boolean(well && usdc && address);
   const { data } = useReadContracts({
     allowFailure: true,
     query: { enabled },
@@ -61,15 +61,15 @@ export function useWellAccount(well: Address | undefined, usdg: Address | undefi
       { address: well, abi: wellAbi, chainId, functionName: "balanceOf", args: [address!] },
       { address: well, abi: wellAbi, chainId, functionName: "maxWithdraw", args: [address!] },
       { address: well, abi: wellAbi, chainId, functionName: "maxDeposit", args: [address!] },
-      { address: usdg, abi: erc20Abi, chainId, functionName: "balanceOf", args: [address!] },
+      { address: usdc, abi: erc20Abi, chainId, functionName: "balanceOf", args: [address!] },
     ],
   });
   const r = (i: number) => (data?.[i]?.status === "success" ? (data[i].result as bigint) : undefined);
-  return { address, shares: r(0), maxWithdraw: r(1), maxDeposit: r(2), usdgBalance: r(3) };
+  return { address, shares: r(0), maxWithdraw: r(1), maxDeposit: r(2), usdcBalance: r(3) };
 }
 
 const feesHarvested = parseAbiItem(
-  "event FeesHarvested(uint256 equityFees, uint256 usdgFees, uint256 protocolEquity, uint256 protocolUsdg)"
+  "event FeesHarvested(uint256 equityFees, uint256 usdcFees, uint256 protocolEquity, uint256 protocolUsdc)"
 );
 
 /// Yield Rate: depositor-share fees harvested over a recent block window, annualized against current Held Value.
@@ -89,17 +89,17 @@ export function useYieldRate(well: Address | undefined, heldValue: bigint | unde
       ]);
       const seconds = Number(latest.timestamp - first.timestamp);
       if (seconds < MIN_YIELD_SECONDS || !heldValue) return null;
-      let usdg = 0n;
+      let usdc = 0n;
       let equity = 0n;
       for (const l of logs) {
-        usdg += l.args.usdgFees! - l.args.protocolUsdg!;
+        usdc += l.args.usdcFees! - l.args.protocolUsdc!;
         equity += l.args.equityFees! - l.args.protocolEquity!;
       }
       const equityValue =
         equity === 0n
           ? 0n
-          : await client!.readContract({ address: oracle!, abi: wellOracleAbi, functionName: "usdgValue", args: [equityToken!, equity] });
-      return (Number(usdg + equityValue) / Number(heldValue)) * (YEAR / seconds);
+          : await client!.readContract({ address: oracle!, abi: wellOracleAbi, functionName: "usdcValue", args: [equityToken!, equity] });
+      return (Number(usdc + equityValue) / Number(heldValue)) * (YEAR / seconds);
     },
   });
 }

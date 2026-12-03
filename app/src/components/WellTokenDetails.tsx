@@ -6,7 +6,7 @@ import { drawdownRetireAbi, wellTokenAbi } from "@/generated/abis";
 import { explorerAddress } from "@/lib/chains";
 import { useDeployment } from "@/lib/deployment";
 import { useBurnQueue, useWellToken } from "@/hooks/useProtocol";
-import { fmtAmount, fmtUsdg, shortAddress } from "@/lib/format";
+import { fmtAmount, fmtUsdc, shortAddress } from "@/lib/format";
 import { tradeUrl } from "@/lib/links";
 import { Pill } from "./ui";
 
@@ -48,7 +48,7 @@ export function WellTokenDetails() {
   }
 
   return (
-    <div className="card card-ember">
+    <div className="card card-gold">
       <div className="well-card-head">
         <div>
           <h2>{symbol ? `$${symbol}` : "$WELL"}</h2>
@@ -56,17 +56,17 @@ export function WellTokenDetails() {
             Fixed supply, minted once. Protocol fees buy it back and burn it, so supply only goes down.
           </p>
         </div>
-        {!deployment ? <Pill tone="muted">Not deployed</Pill> : pending ? <Pill tone="ember">Launching soon</Pill> : <Pill tone="ember">Fixed supply</Pill>}
+        {!deployment ? <Pill tone="muted">Launching on Elysium soon</Pill> : pending ? <Pill tone="gold">Launching soon</Pill> : <Pill tone="gold">Fixed supply</Pill>}
       </div>
       {deployment && pending && (
         <>
           <p className="small" style={{ marginTop: "0.9rem" }}>
-            $WELL launches on Pons shortly. Protocol fees earned before then wait in the burn contract, which has no
+            $WELL launches on Elysium soon. Protocol fees earned before then wait in the burn contract, which has no
             withdrawal function, and are spent on $WELL once it is live.
           </p>
-          <div className="kv"><span>Waiting to be spent</span><span>{fmtUsdg(queue.usdg)}</span></div>
+          <div className="kv"><span>Waiting to be spent</span><span>{fmtUsdc(queue.usdc)}</span></div>
           <div className="hero-cta">
-            <a className="btn btn-ember" href={tradeUrl()} target="_blank" rel="noreferrer">Pons launchpad ↗</a>
+            <span className="soon-tag">$WELL launching on Elysium soon</span>
           </div>
         </>
       )}
@@ -76,9 +76,9 @@ export function WellTokenDetails() {
           <div className="kv" style={{ marginTop: "0.9rem" }}><span>Total supply</span><span>{fmtAmount(supply, d, 0)}</span></div>
           <div className="kv">
             <span>Retired so far</span>
-            <span style={{ color: "var(--ember)" }}>{fmtAmount(retired, d, 0)}{retiredPct ? ` (${retiredPct}%)` : ""}</span>
+            <span style={{ color: "var(--gold)" }}>{fmtAmount(retired, d, 0)}{retiredPct ? ` (${retiredPct}%)` : ""}</span>
           </div>
-          <div className="kv"><span>Waiting to be spent</span><span>{fmtUsdg(queue.usdg)}</span></div>
+          <div className="kv"><span>Waiting to be spent</span><span>{fmtUsdc(queue.usdc)}</span></div>
           <div className="kv"><span>Name</span><span>{name ?? "…"}</span></div>
           <div className="kv">
             <span>Contract</span>
@@ -89,7 +89,11 @@ export function WellTokenDetails() {
             </span>
           </div>
           <div className="hero-cta">
-            <a className="btn btn-ember" href={tradeUrl(token)} target="_blank" rel="noreferrer">Trade on Pons ↗</a>
+            {tradeUrl ? (
+              <a className="btn btn-gold" href={tradeUrl} target="_blank" rel="noreferrer">Trade $WELL ↗</a>
+            ) : (
+              <span className="soon-tag">Launching on Montra</span>
+            )}
             <button className="btn" onClick={copy}>{copied ? "Copied" : "Copy address"}</button>
             {isConnected && (
               <button

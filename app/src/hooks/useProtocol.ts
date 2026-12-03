@@ -7,7 +7,7 @@ import { drawdownRetireAbi, wellOracleAbi, wellPositionV4Abi } from "@/generated
 import { useDeployment } from "@/lib/deployment";
 
 /// $WELL's address. A deployment made before the token launched records none; the token is then read from
-/// DrawdownRetire, where it is set once after the Pons launch. `pending` is true until that happens.
+/// DrawdownRetire, where it is set once after $WELL launches. `pending` is true until that happens.
 export function useWellToken(): { token: Address | undefined; pending: boolean } {
   const { deployment, chainId } = useDeployment();
   const fixed = deployment?.wellToken ?? undefined;
@@ -21,13 +21,13 @@ export function useWellToken(): { token: Address | undefined; pending: boolean }
   return { token, pending: Boolean(deployment && !fixed && onChain === zeroAddress) };
 }
 
-/// Protocol fees not yet spent on $WELL: USDG and Equity Tokens sitting in the FeeRouter and in DrawdownRetire,
+/// Protocol fees not yet spent on $WELL: USDC and stock tokens sitting in the FeeRouter and in DrawdownRetire,
 /// valued at the oracle price. One multicall.
 export function useBurnQueue() {
   const { deployment, chainId } = useDeployment();
   const wells = deployment ? Object.values(deployment.wells) : [];
   const holders = deployment ? [deployment.feeRouter, deployment.drawdownRetire] : [];
-  const tokens: Address[] = deployment ? [deployment.usdg, ...wells.map((w) => w.equityToken)] : [];
+  const tokens: Address[] = deployment ? [deployment.usdc, ...wells.map((w) => w.equityToken)] : [];
   const balances = useReadContracts({
     allowFailure: true,
     query: { enabled: Boolean(deployment) },
@@ -42,12 +42,12 @@ export function useBurnQueue() {
   const valued = useReadContracts({
     allowFailure: true,
     query: { enabled: Boolean(deployment && balances.data) },
-    contracts: tokens.slice(1).map((t, i) => ({ address: deployment?.oracle, abi: wellOracleAbi, chainId, functionName: "usdgValue", args: [t, perToken[i + 1]] }) as const),
+    contracts: tokens.slice(1).map((t, i) => ({ address: deployment?.oracle, abi: wellOracleAbi, chainId, functionName: "usdcValue", args: [t, perToken[i + 1]] }) as const),
   });
-  if (!balances.data) return { usdg: undefined as bigint | undefined, loading: true };
+  if (!balances.data) return { usdc: undefined as bigint | undefined, loading: true };
   // Equity valuations revert while prices are stale; count those tokens as unpriced rather than zero.
   const equityValue = (valued.data ?? []).reduce<bigint>((s, r) => s + (r.status === "success" ? (r.result as bigint) : 0n), 0n);
-  return { usdg: perToken[0] + equityValue, loading: false };
+  return { usdc: perToken[0] + equityValue, loading: false };
 }
 
 /// The Well's live Uniswap v4 range: tick bounds and the pool's current tick. Undefined on local mock positions,

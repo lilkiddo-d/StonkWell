@@ -54,7 +54,7 @@ async function init() {
   if (!env.dryRun) {
     const bal = await provider.getBalance(keeper);
     log.info("keeper gas balance", { eth: ethers.formatEther(bal) });
-    if (bal === 0n) log.warn("keeper has no ETH for gas");
+    if (bal === 0n) log.warn("keeper has no HYPE for gas");
   }
   ctx.wells = await setupWells(ctx);
   return ctx;

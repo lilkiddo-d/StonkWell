@@ -4,8 +4,8 @@ const v4 = require("./v4math");
 
 /**
  * @param {object} p
- * @param {object} p.cfg           rebalance config (halfWidthTicks, edgeThresholdPct, minSwapUsdg, minIdleUsdg, maxIdlePct)
- * @param {bigint} p.fair          oracle USDG value (6 dp) of one whole Equity Token
+ * @param {object} p.cfg           rebalance config (halfWidthTicks, edgeThresholdPct, minSwapUsdc, minIdleUsdc, maxIdlePct)
+ * @param {bigint} p.fair          oracle USDC value (6 dp) of one whole Equity Token
  * @param {bigint} p.equityUnit    10 ** equity decimals
  * @param {boolean} p.equityIsToken0
  * @param {number} p.spacing       pool tick spacing
@@ -15,22 +15,22 @@ const v4 = require("./v4math");
  * @param {number} p.lower         current range
  * @param {number} p.upper
  * @param {bigint} p.heldE         Well.holdings(): Equity Token backing all shares
- * @param {bigint} p.heldU         Well.holdings(): USDG backing all shares
+ * @param {bigint} p.heldU         Well.holdings(): USDC backing all shares
  * @param {bigint} p.idleE         Equity Token sitting in the Well outside the range
- * @param {bigint} p.idleU         USDG sitting in the Well outside the range
+ * @param {bigint} p.idleU         USDC sitting in the Well outside the range
  */
 function planRebalance(p) {
   const { cfg } = p;
-  const usdg = (x) => BigInt(Math.round(Number(x) * 1e6));
+  const usdc = (x) => BigInt(Math.round(Number(x) * 1e6));
   const value = (e, u) => u + (e * p.fair) / p.equityUnit;
 
   // Oracle price as a raw token1/token0 ratio, then as a tick.
-  const usdgPerRawUnit = Number(p.fair) / Number(p.equityUnit);
-  const oracleTick = v4.tickFromPrice(p.equityIsToken0 ? usdgPerRawUnit : 1 / usdgPerRawUnit);
+  const usdcPerRawUnit = Number(p.fair) / Number(p.equityUnit);
+  const oracleTick = v4.tickFromPrice(p.equityIsToken0 ? usdcPerRawUnit : 1 / usdcPerRawUnit);
   const target = v4.rangeAround(oracleTick, cfg.halfWidthTicks, p.spacing);
   const totalValue = value(p.heldE, p.heldU);
   const idleValue = value(p.idleE, p.idleU);
-  const minIdle = usdg(cfg.minIdleUsdg || 0);
+  const minIdle = usdc(cfg.minIdleUsdc || 0);
   const status = { poolTick: p.poolTick, oracleTick, range: `[${p.lower},${p.upper}]`, liquidity: p.liquidity };
 
   let why;
@@ -54,23 +54,23 @@ function planRebalance(p) {
   // Size the swap so balances match the new range's value split at the pool price (Position.enter
   // mints at pool price). Values use the oracle, which Well._swapChecked also uses.
   const share1 = v4.token1ValueShare(v4.sqrtFromX96(p.sqrtPriceX96), target.lower, target.upper);
-  const usdgShare = p.equityIsToken0 ? share1 : 1 - share1;
-  const targetU = BigInt(Math.floor(Number(totalValue) * usdgShare));
-  let sellUsdg;
+  const usdcShare = p.equityIsToken0 ? share1 : 1 - share1;
+  const targetU = BigInt(Math.floor(Number(totalValue) * usdcShare));
+  let sellUsdc;
   let amount;
   let swapValue;
   if (p.heldU > targetU) {
-    sellUsdg = true;
+    sellUsdc = true;
     swapValue = p.heldU - targetU;
     amount = swapValue;
   } else {
-    sellUsdg = false;
+    sellUsdc = false;
     swapValue = targetU - p.heldU;
     amount = (swapValue * p.equityUnit) / p.fair;
     if (amount > p.heldE) amount = p.heldE;
   }
-  if (swapValue < usdg(cfg.minSwapUsdg || 0)) amount = 0n;
-  return { action: "rebalance", why, target, sellUsdg, amount, swapValue, usdgShare, status };
+  if (swapValue < usdc(cfg.minSwapUsdc || 0)) amount = 0n;
+  return { action: "rebalance", why, target, sellUsdc, amount, swapValue, usdcShare, status };
 }
 
 module.exports = { planRebalance };

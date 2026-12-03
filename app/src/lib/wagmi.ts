@@ -1,20 +1,20 @@
 import { createConfig, http, injected } from "wagmi";
-import { localChain, robinhoodChain } from "./chains";
+import { localChain, elysiumChain } from "./chains";
 
 const includeLocal = process.env.NEXT_PUBLIC_ENABLE_LOCAL === "1";
 
 export const wagmiConfig = includeLocal
   ? createConfig({
-      chains: [localChain, robinhoodChain],
+      chains: [localChain, elysiumChain],
       connectors: [injected()],
-      transports: { [robinhoodChain.id]: http(), [localChain.id]: http() },
+      transports: { [elysiumChain.id]: http(), [localChain.id]: http() },
       ssr: true,
     })
   : createConfig({
-      chains: [robinhoodChain],
+      chains: [elysiumChain],
       connectors: [injected()],
-      transports: { [robinhoodChain.id]: http() },
+      transports: { [elysiumChain.id]: http() },
       ssr: true,
     });
 
-export const defaultChainId = includeLocal ? localChain.id : robinhoodChain.id;
+export const defaultChainId = includeLocal ? localChain.id : elysiumChain.id;

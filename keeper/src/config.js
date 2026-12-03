@@ -4,7 +4,7 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const CONTRACTS = path.join(ROOT, "..", "contracts");
-const DEFAULT_RPC = "https://rpc.mainnet.chain.robinhood.com";
+const DEFAULT_RPC = "https://rpc.elysium.kinetiq.xyz";
 
 function isObject(v) {
   return v && typeof v === "object" && !Array.isArray(v);
@@ -42,7 +42,7 @@ function loadEnv() {
   const pk = process.env.KEEPER_PRIVATE_KEY;
   return {
     rpcUrl: process.env.RPC_URL || DEFAULT_RPC,
-    network: process.env.KEEPER_NETWORK || "robinhood",
+    network: process.env.KEEPER_NETWORK || "elysium",
     // Dry run unless explicitly turned off.
     dryRun: process.env.DRY_RUN !== "0",
     privateKey: pk ? (pk.startsWith("0x") ? pk : "0x" + pk) : null,

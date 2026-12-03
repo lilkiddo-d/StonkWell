@@ -25,7 +25,7 @@ contract MockERC20 is ERC20 {
     }
 }
 
-/// @dev Mirrors the Robinhood Stock Token corporate-action flag.
+/// @dev Mirrors the `oraclePaused()` corporate-action flag some stock tokens expose.
 contract MockStockToken is MockERC20 {
     bool public oraclePaused;
 
@@ -68,18 +68,18 @@ contract MockAggregator {
 /// @dev Holds tokens as "the range". Principal is its balance minus fees waiting to be collected.
 contract MockPosition is IWellPosition {
     MockERC20 public immutable equity;
-    MockERC20 public immutable usdg;
+    MockERC20 public immutable usdc;
     uint256 private immutable equityUnit;
     address public well;
-    uint256 public spotUsdgPerUnit;
+    uint256 public spotUsdcPerUnit;
     uint256 public pendingEquityFees;
-    uint256 public pendingUsdgFees;
+    uint256 public pendingUsdcFees;
 
-    constructor(MockERC20 equity_, MockERC20 usdg_, uint256 spotUsdgPerUnit_) {
+    constructor(MockERC20 equity_, MockERC20 usdc_, uint256 spotUsdcPerUnit_) {
         equity = equity_;
-        usdg = usdg_;
+        usdc = usdc_;
         equityUnit = 10 ** equity_.decimals();
-        spotUsdgPerUnit = spotUsdgPerUnit_;
+        spotUsdcPerUnit = spotUsdcPerUnit_;
     }
 
     modifier onlyWell() {
@@ -93,25 +93,25 @@ contract MockPosition is IWellPosition {
     }
 
     function setSpot(uint256 spot) external {
-        spotUsdgPerUnit = spot;
+        spotUsdcPerUnit = spot;
     }
 
-    function accrueFees(uint256 equityFees, uint256 usdgFees) external {
+    function accrueFees(uint256 equityFees, uint256 usdcFees) external {
         equity.mint(address(this), equityFees);
-        usdg.mint(address(this), usdgFees);
+        usdc.mint(address(this), usdcFees);
         pendingEquityFees += equityFees;
-        pendingUsdgFees += usdgFees;
+        pendingUsdcFees += usdcFees;
     }
 
     function balances() public view returns (uint256, uint256) {
         return (
             equity.balanceOf(address(this)) - pendingEquityFees,
-            usdg.balanceOf(address(this)) - pendingUsdgFees
+            usdc.balanceOf(address(this)) - pendingUsdcFees
         );
     }
 
-    function spotUsdgValue(uint256 equityAmount) external view returns (uint256) {
-        return Math.mulDiv(equityAmount, spotUsdgPerUnit, equityUnit);
+    function spotUsdcValue(uint256 equityAmount) external view returns (uint256) {
+        return Math.mulDiv(equityAmount, spotUsdcPerUnit, equityUnit);
     }
 
     uint256 public entries;
@@ -124,7 +124,7 @@ contract MockPosition is IWellPosition {
     function exitAll() external onlyWell returns (uint256 e, uint256 u) {
         (e, u) = balances();
         equity.transfer(well, e);
-        usdg.transfer(well, u);
+        usdc.transfer(well, u);
     }
 
     function withdrawPortion(uint256 numerator, uint256 denominator) external onlyWell returns (uint256 e, uint256 u) {
@@ -133,16 +133,16 @@ contract MockPosition is IWellPosition {
         e = Math.mulDiv(be, numerator, denominator);
         u = Math.mulDiv(bu, numerator, denominator);
         equity.transfer(well, e);
-        usdg.transfer(well, u);
+        usdc.transfer(well, u);
     }
 
     function collectFees() external onlyWell returns (uint256 e, uint256 u) {
         e = pendingEquityFees;
-        u = pendingUsdgFees;
+        u = pendingUsdcFees;
         pendingEquityFees = 0;
-        pendingUsdgFees = 0;
+        pendingUsdcFees = 0;
         if (e != 0) equity.transfer(well, e);
-        if (u != 0) usdg.transfer(well, u);
+        if (u != 0) usdc.transfer(well, u);
     }
 }
 

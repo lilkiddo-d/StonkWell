@@ -16,11 +16,11 @@ import {IPositionManagerMinimal, IAllowanceTransfer, V4Actions} from "./IV4Perip
 import {V4PoolMath} from "./V4PoolMath.sol";
 
 /// @title WellPositionV4
-/// @notice Holds a Well's single concentrated range in a hookless Uniswap v4 Equity Token / USDG pool
+/// @notice Holds a Well's single concentrated range in a hookless Uniswap v4 Equity Token / USDC pool
 ///         through the canonical PositionManager. Holds no tokens between calls.
 contract WellPositionV4 is IWellPosition {
     /// @notice Release of the Stonkwell contracts this deployment was built from.
-    string public constant VERSION = "1.2.0";
+    string public constant VERSION = "2.0.0";
 
     using SafeERC20 for IERC20;
 
@@ -28,7 +28,7 @@ contract WellPositionV4 is IWellPosition {
     IPositionManagerMinimal public immutable positionManager;
     IWellOracle public immutable oracle;
     IERC20 public immutable equityToken;
-    IERC20 public immutable usdg;
+    IERC20 public immutable usdc;
     bool public immutable equityIsToken0;
     uint256 private immutable equityUnit;
     address private immutable deployer;
@@ -55,13 +55,13 @@ contract WellPositionV4 is IWellPosition {
         IWellOracle oracle_,
         PoolKey memory key,
         IERC20 equityToken_,
-        IERC20 usdg_
+        IERC20 usdc_
     ) {
         address c0 = Currency.unwrap(key.currency0);
         address c1 = Currency.unwrap(key.currency1);
-        bool equityFirst = c0 == address(equityToken_) && c1 == address(usdg_);
+        bool equityFirst = c0 == address(equityToken_) && c1 == address(usdc_);
         if (
-            (!equityFirst && !(c0 == address(usdg_) && c1 == address(equityToken_)))
+            (!equityFirst && !(c0 == address(usdc_) && c1 == address(equityToken_)))
                 || address(key.hooks) != address(0)
         ) revert InvalidConfig();
 
@@ -69,7 +69,7 @@ contract WellPositionV4 is IWellPosition {
         positionManager = positionManager_;
         oracle = oracle_;
         equityToken = equityToken_;
-        usdg = usdg_;
+        usdc = usdc_;
         equityIsToken0 = equityFirst;
         equityUnit = 10 ** IERC20Metadata(address(equityToken_)).decimals();
         deployer = msg.sender;
@@ -101,7 +101,7 @@ contract WellPositionV4 is IWellPosition {
 
     // ---------------------------------------------------------------- views
 
-    function balances() external view returns (uint256 equityAmount, uint256 usdgAmount) {
+    function balances() external view returns (uint256 equityAmount, uint256 usdcAmount) {
         uint128 l = liquidity();
         if (l == 0) return (0, 0);
         (uint256 a0, uint256 a1) = V4PoolMath.amountsForLiquidity(
@@ -110,7 +110,7 @@ contract WellPositionV4 is IWellPosition {
         return equityIsToken0 ? (a0, a1) : (a1, a0);
     }
 
-    function spotUsdgValue(uint256 equityAmount) external view returns (uint256) {
+    function spotUsdcValue(uint256 equityAmount) external view returns (uint256) {
         (uint160 sqrtP,) = V4PoolMath.slot0(poolManager, _poolId());
         if (equityIsToken0) {
             return Math.mulDiv(Math.mulDiv(equityAmount, sqrtP, V4PoolMath.Q96), sqrtP, V4PoolMath.Q96);
@@ -156,7 +156,7 @@ contract WellPositionV4 is IWellPosition {
         _sendToWell();
     }
 
-    function exitAll() external onlyWell returns (uint256 equityAmount, uint256 usdgAmount) {
+    function exitAll() external onlyWell returns (uint256 equityAmount, uint256 usdcAmount) {
         if (tokenId == 0) return (0, 0);
         bytes[] memory params = new bytes[](2);
         params[0] = abi.encode(tokenId, uint128(0), uint128(0), bytes(""));
@@ -169,7 +169,7 @@ contract WellPositionV4 is IWellPosition {
     function withdrawPortion(uint256 numerator, uint256 denominator)
         external
         onlyWell
-        returns (uint256 equityAmount, uint256 usdgAmount)
+        returns (uint256 equityAmount, uint256 usdcAmount)
     {
         uint128 l = liquidity();
         if (l == 0 || numerator == 0 || denominator == 0) return (0, 0);
@@ -179,7 +179,7 @@ contract WellPositionV4 is IWellPosition {
         return _sendToWell();
     }
 
-    function collectFees() external onlyWell returns (uint256 equityFees, uint256 usdgFees) {
+    function collectFees() external onlyWell returns (uint256 equityFees, uint256 usdcFees) {
         if (tokenId == 0) return (0, 0);
         _decrease(0);
         return _sendToWell();
@@ -198,11 +198,11 @@ contract WellPositionV4 is IWellPosition {
         positionManager.modifyLiquidities(abi.encode(actions, params), block.timestamp);
     }
 
-    function _sendToWell() private returns (uint256 equityAmount, uint256 usdgAmount) {
+    function _sendToWell() private returns (uint256 equityAmount, uint256 usdcAmount) {
         equityAmount = equityToken.balanceOf(address(this));
-        usdgAmount = usdg.balanceOf(address(this));
+        usdcAmount = usdc.balanceOf(address(this));
         if (equityAmount != 0) equityToken.safeTransfer(well, equityAmount);
-        if (usdgAmount != 0) usdg.safeTransfer(well, usdgAmount);
+        if (usdcAmount != 0) usdc.safeTransfer(well, usdcAmount);
     }
 
     function _poolId() private view returns (PoolId) {
@@ -210,9 +210,9 @@ contract WellPositionV4 is IWellPosition {
     }
 
     function _oracleSqrtPrice() private view returns (uint160) {
-        uint256 usdgPerUnit = oracle.usdgValue(address(equityToken), equityUnit);
+        uint256 usdcPerUnit = oracle.usdcValue(address(equityToken), equityUnit);
         return equityIsToken0
-            ? V4PoolMath.sqrtPriceFromAmounts(equityUnit, usdgPerUnit)
-            : V4PoolMath.sqrtPriceFromAmounts(usdgPerUnit, equityUnit);
+            ? V4PoolMath.sqrtPriceFromAmounts(equityUnit, usdcPerUnit)
+            : V4PoolMath.sqrtPriceFromAmounts(usdcPerUnit, equityUnit);
     }
 }

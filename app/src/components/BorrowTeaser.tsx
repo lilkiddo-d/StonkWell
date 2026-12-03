@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useReadContracts } from "wagmi";
 import { borrowDeskAbi } from "@/generated/abis";
 import { useDeployment } from "@/lib/deployment";
-import { fmtBps, fmtUsdg, fmtWadPct } from "@/lib/format";
+import { fmtBps, fmtUsdc, fmtWadPct } from "@/lib/format";
 import { Stat } from "./ui";
 
 export function BorrowTeaser() {
@@ -36,14 +36,14 @@ export function BorrowTeaser() {
       <div className="section-head">
         <div>
           <h2>Borrow against your shares</h2>
-          <p>Pledge Well shares on the Borrow Desk and draw USDG. Collateral is valued at the Chainlink price, never the pool price.</p>
+          <p>Pledge Well shares on the Borrow Desk and draw USDC. Collateral is valued at the oracle price, never the pool price.</p>
         </div>
         <Link href="/borrow" className="btn">Open Borrow Desk</Link>
       </div>
       <div className="strip">
         <Stat label={ticker ? `${ticker} Credit Line` : "Credit Lines"} value={desk ? fmtWadPct(g<bigint>(0)) : "—"} hint="borrow rate, variable" />
         <Stat label="Max LTV" value={risk ? fmtBps(risk[0]) : "—"} hint={risk ? `liquidation at ${fmtBps(risk[1])}` : "set per market"} />
-        <Stat label="Available to borrow" value={desk ? fmtUsdg(room, 0) : "—"} hint={cap !== undefined ? `of ${fmtUsdg(cap, 0)} cap` : "capped per market"} />
+        <Stat label="Available to borrow" value={desk ? fmtUsdc(room, 0) : "—"} hint={cap !== undefined ? `of ${fmtUsdc(cap, 0)} cap` : "capped per market"} />
         <Stat label="Lend rate" value={desk ? fmtWadPct(g<bigint>(1)) : "—"} hint="variable, per year" />
       </div>
     </section>

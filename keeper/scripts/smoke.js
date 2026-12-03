@@ -21,9 +21,9 @@ const { loadDeployment } = require("../src/config");
 const abis = require("../src/abis");
 
 const MOCK_POSITION = [
-  "function accrueFees(uint256 equityFees, uint256 usdgFees)",
+  "function accrueFees(uint256 equityFees, uint256 usdcFees)",
   "function pendingEquityFees() view returns (uint256)",
-  "function pendingUsdgFees() view returns (uint256)",
+  "function pendingUsdcFees() view returns (uint256)",
 ];
 const MOCK_SWAP = ["function setRate(address tokenIn, address tokenOut, uint256 rateWad)"];
 const MOCK_FEED = ["function setAnswer(int256)", "function answer() view returns (int256)"];
@@ -71,7 +71,7 @@ async function main() {
   }
 
   const bal = (token, who) => new ethers.Contract(token, abis.ERC20, provider).balanceOf(who);
-  const tokens = [dep.usdg, ...Object.values(dep.wells).map((w) => w.equityToken)];
+  const tokens = [dep.usdc, ...Object.values(dep.wells).map((w) => w.equityToken)];
   const dd = new ethers.Contract(dep.drawdownRetire, abis.DrawdownRetire, provider);
   const wellToken = new ethers.Contract(dep.wellToken, ERC20_RW, treasury);
 
@@ -85,7 +85,7 @@ async function main() {
   // 2. Let the mock swap venue sell $WELL: fund it from the treasury and set rates.
   await (await wellToken.transfer(dep.swapAdapter, ethers.parseEther("10000000"))).wait();
   const swap = new ethers.Contract(dep.swapAdapter, MOCK_SWAP, anyone);
-  await (await swap.setRate(dep.usdg, dep.wellToken, 10n ** 32n)).wait(); // 1 USDG -> 100 WELL
+  await (await swap.setRate(dep.usdc, dep.wellToken, 10n ** 32n)).wait(); // 1 USDC -> 100 WELL
   for (const w of Object.values(dep.wells)) await (await swap.setRate(w.equityToken, dep.wellToken, ethers.parseEther("10000"))).wait();
   // 3. A borrower on the Credit Line, so interest builds reserves.
   const [ticker, deskAddr] = Object.entries(dep.creditLines)[0];
@@ -97,7 +97,7 @@ async function main() {
   await (await desk.borrow(ethers.parseUnits("300", 6), dep.demoUser)).wait();
   await provider.send("evm_increaseTime", [30 * 86400]);
   await provider.send("evm_mine", []);
-  console.log(`  demo user borrowed 300 USDG on the ${ticker} Credit Line; advanced 30 days`);
+  console.log(`  demo user borrowed 300 USDC on the ${ticker} Credit Line; advanced 30 days`);
   // Mock feeds keep their original updatedAt, so refresh every price after the time jump.
   const oracle = new ethers.Contract(dep.oracle, abis.WellOracle, provider);
   for (const w of Object.values(dep.wells)) {
@@ -105,15 +105,15 @@ async function main() {
     const f = new ethers.Contract(agg, MOCK_FEED, anyone);
     await (await f.setAnswer(await f.answer())).wait();
   }
-  const usdgFeed = new ethers.Contract(await oracle.usdgFeed(), MOCK_FEED, anyone);
-  await (await usdgFeed.setAnswer(await usdgFeed.answer())).wait();
+  const usdcFeed = new ethers.Contract(await oracle.usdcFeed(), MOCK_FEED, anyone);
+  await (await usdcFeed.setAnswer(await usdcFeed.answer())).wait();
 
   // ---------------------------------------------------------------- dry run: nothing may change
   const snapshot = async () => ({
     router: await Promise.all(tokens.map((t) => bal(t, dep.feeRouter))),
     retired: await dd.totalRetired(),
     reserves: await desk.reserves(),
-    pendingUsdg: await Promise.all(Object.values(dep.wells).map((w) => new ethers.Contract(w.position, MOCK_POSITION, provider).pendingUsdgFees())),
+    pendingUsdc: await Promise.all(Object.values(dep.wells).map((w) => new ethers.Contract(w.position, MOCK_POSITION, provider).pendingUsdcFees())),
   });
   const before = await snapshot();
   const dryOut = runKeeper("DRY_RUN=1", { DRY_RUN: "1", KEEPER_PRIVATE_KEY: keeperKey });
@@ -129,7 +129,7 @@ async function main() {
   const liveOut = runKeeper("DRY_RUN=0", { DRY_RUN: "0", KEEPER_PRIVATE_KEY: keeperKey });
   const after = await snapshot();
   console.log("\nLive-run checks");
-  check(after.pendingUsdg.every((x) => x === 0n), "every Well harvested (no pending fees left)");
+  check(after.pendingUsdc.every((x) => x === 0n), "every Well harvested (no pending fees left)");
   check(after.reserves === 0n, "BorrowDesk reserves claimed");
   check(after.router.every((x) => x === 0n), "FeeRouter emptied into DrawdownRetire");
   check(after.retired > before.retired, `drawdown retired $WELL (${ethers.formatEther(after.retired - before.retired)})`);

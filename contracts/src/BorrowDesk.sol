@@ -12,14 +12,14 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {Well} from "./Well.sol";
 
 /// @title BorrowDesk
-/// @notice One isolated Credit Line: lenders supply USDG and hold ERC-4626 lender shares; borrowers
-///         pledge shares of a single Well and borrow USDG against them. Bad debt stays in this market.
+/// @notice One isolated Credit Line: lenders supply USDC and hold ERC-4626 lender shares; borrowers
+///         pledge shares of a single Well and borrow USDC against them. Bad debt stays in this market.
 /// @dev Collateral is valued with `Well.convertToAssets`, which prices the Equity Token leg by
 ///      Chainlink, never by pool spot. Borrowing, releasing collateral against debt and liquidation
 ///      all require a fresh price. Pausing blocks supplying, pledging and borrowing only.
 contract BorrowDesk is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     /// @notice Release of the Stonkwell contracts this deployment was built from.
-    string public constant VERSION = "1.2.0";
+    string public constant VERSION = "2.0.0";
 
     using SafeERC20 for IERC20;
 
@@ -237,13 +237,13 @@ contract BorrowDesk is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         return Math.mulDiv(accounts[account].debtScaled, index, WAD, Math.Rounding.Ceil);
     }
 
-    /// @notice USDG value of the account's pledged Well shares. Reverts while the price is stale.
+    /// @notice USDC value of the account's pledged Well shares. Reverts while the price is stale.
     function collateralValue(address account) public view returns (uint256) {
         uint256 shares = accounts[account].collateralShares;
         return shares == 0 ? 0 : well.convertToAssets(shares);
     }
 
-    /// @notice Extra USDG the account can borrow now; zero while the price is stale.
+    /// @notice Extra USDC the account can borrow now; zero while the price is stale.
     function borrowable(address account) external view returns (uint256) {
         if (!well.priceFresh()) return 0;
         uint256 limit = Math.mulDiv(collateralValue(account), risk.ltvBps, BPS);
