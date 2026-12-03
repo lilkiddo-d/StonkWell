@@ -1,16 +1,14 @@
 "use client";
 
-import { catalog } from "@/generated/catalog";
+import { catalog } from "@/lib/catalog";
 import { useDeployment } from "@/lib/deployment";
 import { WellCard } from "./WellCard";
-
-type Ticker = keyof typeof catalog.equityTokens;
 
 export function WellList() {
   const { deployment } = useDeployment();
   const live = deployment ? Object.keys(deployment.wells) : [];
   const launch = catalog.launchWells.filter((t) => !live.includes(t));
-  const upcoming = (Object.keys(catalog.equityTokens) as Ticker[]).filter((t) => !live.includes(t) && !launch.includes(t as never));
+  const upcoming = Object.keys(catalog.equityTokens).filter((t) => !live.includes(t) && !launch.includes(t));
 
   return (
     <>
@@ -24,15 +22,25 @@ export function WellList() {
       {launch.length > 0 && (
         <div className="well-grid">
           {launch.map((t) => (
-            <WellCard key={t} ticker={t} name={catalog.equityTokens[t as Ticker].name} />
+            <WellCard key={t} ticker={t} name={catalog.equityTokens[t]?.name ?? t} />
           ))}
         </div>
       )}
+      {live.length + launch.length + upcoming.length === 0 && (
+        <div className="card notice">
+          <h3>Wells are launching on Elysium soon</h3>
+          <p>
+            Tokenized stocks and stock price feeds have been announced for Elysium but are not live yet. Each Well opens
+            once its stock token, price feed and Uniswap v4 pool are live, and appears here automatically.
+          </p>
+        </div>
+      )}
+      {upcoming.length > 0 && (
       <section className="section">
         <div className="section-head">
           <div>
             <h3 className="muted">Coming next</h3>
-            <p>Opened once the stock&apos;s pool has enough depth and tracks its Chainlink feed.</p>
+            <p>Opened once the stock&apos;s pool has enough depth and tracks its price feed.</p>
           </div>
         </div>
         <div className="well-grid">
@@ -41,6 +49,7 @@ export function WellList() {
           ))}
         </div>
       </section>
+      )}
     </>
   );
 }

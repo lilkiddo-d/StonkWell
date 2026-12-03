@@ -16,13 +16,13 @@ import {ISwapAdapter} from "../interfaces/ISwapAdapter.sol";
 
 /// @title V4SwapAdapter
 /// @notice Exact-input swaps through owner-registered Uniswap v4 pools, directly on the PoolManager.
-///         Routes default to the direct pool, or two hops through the hub token (USDG).
+///         Routes default to the direct pool, or two hops through the hub token (USDC).
 /// @dev Pools with hooks are rejected unless the owner has allowlisted that exact hook (the launchpad hook of
-///      the $WELL pool). Revoking a hook blocks every route through its pools. Native ETH (address(0)) may be
+///      the $WELL pool). Revoking a hook blocks every route through its pools. The native coin (HYPE on Elysium, address(0)) may be
 ///      an intermediate hop but never the input or output: its deltas net to zero inside the unlock.
 contract V4SwapAdapter is ISwapAdapter, IUnlockCallback, Ownable2Step, ReentrancyGuard {
     /// @notice Release of the Stonkwell contracts this deployment was built from.
-    string public constant VERSION = "1.2.0";
+    string public constant VERSION = "2.0.0";
 
     using SafeERC20 for IERC20;
     using BalanceDeltaLibrary for BalanceDelta;

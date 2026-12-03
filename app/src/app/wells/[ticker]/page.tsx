@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { WellDetail } from "@/components/WellDetail";
-import { catalog } from "@/generated/catalog";
+import { catalog } from "@/lib/catalog";
 
 export function generateStaticParams() {
   return Object.keys(catalog.equityTokens).map((ticker) => ({ ticker }));

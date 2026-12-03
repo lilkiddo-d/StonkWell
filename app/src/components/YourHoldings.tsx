@@ -6,7 +6,7 @@ import { useAccount, useReadContracts } from "wagmi";
 import { basketProgramAbi, borrowDeskAbi, wellAbi, wellTokenAbi } from "@/generated/abis";
 import { useWellToken } from "@/hooks/useProtocol";
 import { useDeployment } from "@/lib/deployment";
-import { fmtAmount, fmtUsdg, WELL_SHARE_DECIMALS } from "@/lib/format";
+import { fmtAmount, fmtUsdc, WELL_SHARE_DECIMALS } from "@/lib/format";
 import { ConnectButton } from "./ConnectButton";
 import { Stat } from "./ui";
 
@@ -123,9 +123,9 @@ export function YourHoldings() {
         <p className="tx-status error" style={{ margin: 0 }}>Couldn&apos;t read your positions from the network. Check your connection or RPC and try again.</p>
       )}
       <div className="strip three">
-        <Stat label="Net position" value={fmtUsdg(netValue)} hint={loaded && !priced ? "unavailable while prices are stale" : "Wells + lent − debt"} />
-        <Stat label="Credit Line debt" value={fmtUsdg(totalDebt)} hint={totalDebt ? "repay any time" : "no open debt"} />
-        <Stat label="$WELL balance" value={wellPending ? "—" : fmtAmount(wellBalance, wellDecimals, 2)} hint={wellPending ? "launching soon on Pons" : supplyPct} />
+        <Stat label="Net position" value={fmtUsdc(netValue)} hint={loaded && !priced ? "unavailable while prices are stale" : "Wells + lent − debt"} />
+        <Stat label="Credit Line debt" value={fmtUsdc(totalDebt)} hint={totalDebt ? "repay any time" : "no open debt"} />
+        <Stat label="$WELL balance" value={wellPending ? "—" : fmtAmount(wellBalance, wellDecimals, 2)} hint={wellPending ? "launching on Elysium soon" : supplyPct} />
       </div>
 
       <div className="card">
@@ -136,7 +136,7 @@ export function YourHoldings() {
           <p className="small">No Well shares yet. <Link href="/wells">Browse Wells</Link></p>
         ) : null}
         {heldWells.map((w) => {
-          // Shares start at 1 USDG each, so value per share above 1.00 is the Well's growth since launch.
+          // Shares start at 1 USDC each, so value per share above 1.00 is the Well's growth since launch.
           const perShare = w.value !== undefined && w.shares ? Number((w.value * 10n ** 12n * 10_000n) / w.shares) / 10_000 / 1e6 : undefined;
           const growth = perShare !== undefined ? (perShare - 1) * 100 : undefined;
           return (
@@ -147,7 +147,7 @@ export function YourHoldings() {
                 <span className="small muted" style={{ display: "block" }}>{w.ticker} Well</span>
               </span>
               <span className="holding-v">
-                {fmtUsdg(w.value)}
+                {fmtUsdc(w.value)}
                 {growth !== undefined && (
                   <span className={growth >= 0 ? "holding-d good" : "holding-d danger"} style={{ display: "block" }}>
                     {growth >= 0 ? "+" : ""}{growth.toFixed(2)}% per share
@@ -161,7 +161,7 @@ export function YourHoldings() {
           <Link href="/programs" className="holding">
             <span className="holding-ic">BSKT</span>
             <span><b>Basket Program</b></span>
-            <span className="holding-v">{fmtUsdg(basketValue)}</span>
+            <span className="holding-v">{fmtUsdc(basketValue)}</span>
           </Link>
         ) : null}
 
@@ -177,11 +177,11 @@ export function YourHoldings() {
             <span>
               <b>{d.ticker} Credit Line</b>
               <span className="small muted" style={{ display: "block" }}>
-                lent {fmtUsdg(d.lent)} · pledged {fmtUsdg(d.collateral)}
+                lent {fmtUsdc(d.lent)} · pledged {fmtUsdc(d.collateral)}
               </span>
             </span>
             <span className="holding-v">
-              {fmtUsdg(d.debt)}
+              {fmtUsdc(d.debt)}
               <span className="holding-d dim" style={{ display: "block" }}>debt</span>
             </span>
           </Link>

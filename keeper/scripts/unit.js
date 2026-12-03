@@ -20,15 +20,15 @@ function test(name, fn) {
   }
 }
 
-const CFG = { halfWidthTicks: 1200, edgeThresholdPct: 15, minSwapUsdg: "5", minIdleUsdg: "10", maxIdlePct: 25 };
+const CFG = { halfWidthTicks: 1200, edgeThresholdPct: 15, minSwapUsdc: "5", minIdleUsdc: "10", maxIdlePct: 25 };
 const E18 = 10n ** 18n;
-const usdg = (n) => ethers.parseUnits(String(n), 6);
+const usdc = (n) => ethers.parseUnits(String(n), 6);
 
-/// Pool state for an Equity Token at `price` USDG, as the v4 pool would store it.
+/// Pool state for an Equity Token at `price` USDC, as the v4 pool would store it.
 function pool(price, equityIsToken0) {
   const raw = equityIsToken0 ? (price * 1e6) / 1e18 : 1e18 / (price * 1e6);
   const sqrtPriceX96 = BigInt(Math.floor(Math.sqrt(raw) * 2 ** 96));
-  return { sqrtPriceX96, poolTick: v4.tickFromPrice(raw), fair: usdg(price) };
+  return { sqrtPriceX96, poolTick: v4.tickFromPrice(raw), fair: usdc(price) };
 }
 
 function base(price, equityIsToken0, over = {}) {
@@ -79,32 +79,32 @@ test("range centred on price holds about half its value in each token", () => {
 console.log("planRebalance");
 for (const equityIsToken0 of [false, true]) {
   const side = equityIsToken0 ? "equity=token0" : "equity=token1";
-  test(`${side}: no range + idle USDG -> place range, sell about half the USDG`, () => {
-    const p = planRebalance(base(778.25, equityIsToken0, { heldU: usdg(10_000), idleU: usdg(10_000) }));
+  test(`${side}: no range + idle USDC -> place range, sell about half the USDC`, () => {
+    const p = planRebalance(base(778.25, equityIsToken0, { heldU: usdc(10_000), idleU: usdc(10_000) }));
     assert.equal(p.action, "rebalance");
     assert.equal(p.why, "no active range");
-    assert.equal(p.sellUsdg, true);
-    assert.ok(near(p.amount, usdg(5_000), 200), `amount ${p.amount}`);
+    assert.equal(p.sellUsdc, true);
+    assert.ok(near(p.amount, usdc(5_000), 200), `amount ${p.amount}`);
     assert.ok(p.target.lower <= p.status.oracleTick && p.status.oracleTick < p.target.upper);
   });
   test(`${side}: no range + equity only -> sell about half the equity`, () => {
     const heldE = ethers.parseEther("10");
     const p = planRebalance(base(224.41, equityIsToken0, { heldE, idleE: heldE }));
     assert.equal(p.action, "rebalance");
-    assert.equal(p.sellUsdg, false);
+    assert.equal(p.sellUsdc, false);
     assert.ok(near(p.amount, ethers.parseEther("5"), 200), `amount ${p.amount}`);
   });
   test(`${side}: centred range -> nothing to do`, () => {
     const b = base(336.31, equityIsToken0);
     const r = v4.rangeAround(b.poolTick, 1200, 60);
-    const p = planRebalance({ ...b, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdg(5000), heldE: ethers.parseEther("15") });
+    const p = planRebalance({ ...b, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdc(5000), heldE: ethers.parseEther("15") });
     assert.equal(p.action, "none");
   });
   test(`${side}: price moved 20% -> out of range, new range around the oracle`, () => {
     const old = base(100, equityIsToken0);
     const r = v4.rangeAround(old.poolTick, 1200, 60);
     const now = base(120, equityIsToken0);
-    const p = planRebalance({ ...now, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdg(5000), heldE: ethers.parseEther("40") });
+    const p = planRebalance({ ...now, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdc(5000), heldE: ethers.parseEther("40") });
     assert.equal(p.action, "rebalance");
     assert.equal(p.why, "pool tick out of range");
     assert.ok(p.target.lower <= now.poolTick && now.poolTick < p.target.upper);
@@ -113,7 +113,7 @@ for (const equityIsToken0 of [false, true]) {
     const old = base(100, equityIsToken0);
     const r = v4.rangeAround(old.poolTick, 1200, 60);
     const now = base(110, equityIsToken0);
-    const p = planRebalance({ ...now, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdg(5000), heldE: ethers.parseEther("50") });
+    const p = planRebalance({ ...now, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdc(5000), heldE: ethers.parseEther("50") });
     assert.equal(p.action, "rebalance");
     assert.equal(p.why, "pool tick near range edge");
   });
@@ -121,47 +121,47 @@ for (const equityIsToken0 of [false, true]) {
 test("pool at edge but oracle centred on the current range -> skip, not a pointless rebalance", () => {
   const b = base(100, false);
   const r = v4.rangeAround(b.poolTick, 1200, 60);
-  const p = planRebalance({ ...b, poolTick: r.upper - 10, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdg(5000), heldE: ethers.parseEther("50") });
+  const p = planRebalance({ ...b, poolTick: r.upper - 10, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdc(5000), heldE: ethers.parseEther("50") });
   assert.equal(p.action, "skip");
 });
 test("large idle balance in an otherwise healthy range -> rebalance to deploy it", () => {
   const b = base(100, false);
   const r = v4.rangeAround(b.poolTick, 1200, 60);
-  const p = planRebalance({ ...b, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdg(8000), heldE: ethers.parseEther("20"), idleU: usdg(4000) });
+  const p = planRebalance({ ...b, liquidity: 1n, lower: r.lower, upper: r.upper, heldU: usdc(8000), heldE: ethers.parseEther("20"), idleU: usdc(4000) });
   assert.equal(p.action, "rebalance");
   assert.equal(p.why, "idle balance above maxIdlePct");
 });
-test("tiny imbalance below minSwapUsdg -> no swap", () => {
-  const p = planRebalance(base(100, false, { heldU: usdg(10), heldE: ethers.parseEther("0.1"), idleU: usdg(10), cfg: { ...CFG, minSwapUsdg: "50" } }));
+test("tiny imbalance below minSwapUsdc -> no swap", () => {
+  const p = planRebalance(base(100, false, { heldU: usdc(10), heldE: ethers.parseEther("0.1"), idleU: usdc(10), cfg: { ...CFG, minSwapUsdc: "50" } }));
   assert.equal(p.action, "rebalance");
   assert.equal(p.amount, 0n);
 });
 test("dust with no range -> nothing", () => {
-  assert.equal(planRebalance(base(100, false, { heldU: usdg(1), idleU: usdg(1) })).action, "none");
+  assert.equal(planRebalance(base(100, false, { heldU: usdc(1), idleU: usdc(1) })).action, "none");
 });
 
 console.log("routes");
-const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
-const META = "0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35";
+const USDC = "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65";
+const META = "0x2222222222222222222222222222222222222222";
 const WELL = "0x1111111111111111111111111111111111111111";
-const ctx = { dep: { usdg: USDG, wellToken: WELL, wells: { META: { equityToken: META } } } };
+const ctx = { dep: { usdc: USDC, wellToken: WELL, wells: { META: { equityToken: META } } } };
 const decode = (r) => ethers.AbiCoder.defaultAbiCoder().decode(["address[]"], r)[0].map(String);
-test("default route for USDG collapses IN/USDG: USDG -> ETH -> WELL", () => {
-  const { route, path } = buildRoute(ctx, ["IN", "USDG", "ETH", "WELL"], USDG, WELL);
-  assert.deepEqual(path, [ethers.getAddress(USDG), ethers.ZeroAddress, WELL]);
+test("default route for USDC collapses IN/USDC: USDC -> HYPE -> WELL", () => {
+  const { route, path } = buildRoute(ctx, ["IN", "USDC", "HYPE", "WELL"], USDC, WELL);
+  assert.deepEqual(path, [ethers.getAddress(USDC), ethers.ZeroAddress, WELL]);
   assert.deepEqual(decode(route), path);
 });
-test("default route for an Equity Token: META -> USDG -> ETH -> WELL", () => {
-  const { path } = buildRoute(ctx, ["IN", "USDG", "ETH", "WELL"], META, WELL);
-  assert.deepEqual(path, [ethers.getAddress(META), ethers.getAddress(USDG), ethers.ZeroAddress, WELL]);
+test("default route for an Equity Token: META -> USDC -> HYPE -> WELL", () => {
+  const { path } = buildRoute(ctx, ["IN", "USDC", "HYPE", "WELL"], META, WELL);
+  assert.deepEqual(path, [ethers.getAddress(META), ethers.getAddress(USDC), ethers.ZeroAddress, WELL]);
 });
 test('"default" and [] mean the adapter default path (0x)', () => {
-  assert.equal(buildRoute(ctx, "default", USDG, WELL).route, "0x");
-  assert.equal(buildRoute(ctx, [], USDG, WELL).route, "0x");
+  assert.equal(buildRoute(ctx, "default", USDC, WELL).route, "0x");
+  assert.equal(buildRoute(ctx, [], USDC, WELL).route, "0x");
 });
 test("a route that does not end at WELL is rejected", () => {
-  assert.throws(() => buildRoute(ctx, ["IN", "ETH"], USDG, WELL));
-  assert.throws(() => buildRoute(ctx, ["IN", "NOPE", "WELL"], USDG, WELL));
+  assert.throws(() => buildRoute(ctx, ["IN", "HYPE"], USDC, WELL));
+  assert.throws(() => buildRoute(ctx, ["IN", "NOPE", "WELL"], USDC, WELL));
 });
 
 console.log("revert decoding");

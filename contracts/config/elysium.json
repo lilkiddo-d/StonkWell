@@ -1,0 +1,71 @@
+{
+  "network": {
+    "name": "Elysium",
+    "chainId": 99901,
+    "rpcUrl": "https://rpc.elysium.kinetiq.xyz",
+    "explorer": "https://elysium.kinetiq.xyz/explorer",
+    "nativeSymbol": "HYPE"
+  },
+  "uniswap": {
+    "poolManager": "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1",
+    "positionManager": "0x1d1C51b9d07fD27d36412A2b66CC23D19Eb3E518",
+    "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    "defaultFee": 3000,
+    "defaultTickSpacing": 60
+  },
+  "wellPool": {
+    "_comment": "Uniswap v4 pool $WELL trades in, once it exists. pairedWith is \"USDC\" or \"HYPE\" (native). Fill in, then run scripts/register-well-pool.js.",
+    "pairedWith": null,
+    "fee": null,
+    "tickSpacing": null,
+    "hook": null
+  },
+  "priceFeeds": {
+    "_comment": "AggregatorV3-compatible feeds (Chainlink, RedStone push, Chronicle and others expose this interface). None are published for Elysium yet.",
+    "sequencerUptimeFeed": null,
+    "usdcUsdFeed": null,
+    "usdcMaxAge": 93600,
+    "equityMaxAge": 93600
+  },
+  "tokens": {
+    "usdc": { "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", "decimals": 6 }
+  },
+  "equityTokens": {
+    "_comment": "Stock tokens on Elysium, keyed by ticker: { \"name\", \"address\", \"priceFeed\" }. Empty until stock tokens and their price feeds are live on Elysium."
+  },
+  "launch": {
+    "wells": [],
+    "creditLines": [],
+    "heldValueCapUsdc": 25000,
+    "creditLine": {
+      "supplyCapUsdc": 10000,
+      "borrowCapUsdc": 5000,
+      "risk": {
+        "ltvBps": 4000,
+        "liquidationThresholdBps": 5500,
+        "liquidationBonusBps": 600,
+        "closeFactorBps": 5000,
+        "maxCollateralShareBps": 3000,
+        "reserveFactorBps": 1000
+      },
+      "rates": {
+        "baseRatePerYear": "0.02",
+        "slope1PerYear": "0.06",
+        "slope2PerYear": "1.0",
+        "kinkUtilization": "0.8"
+      }
+    },
+    "wellTokenSupply": "1000000000",
+    "drawdownMinIntervalSeconds": 3600,
+    "drawdownMaxUsdcPerRun": 250,
+    "drawdownMaxEquityPerRun": "0.5",
+    "timelockDelaySeconds": 172800
+  },
+  "demo": {
+    "_comment": "Local demo only (mock tokens and feeds). Never used for a live deploy.",
+    "wells": ["TSLA", "NVDA", "AAPL", "PLTR", "META", "GOOGL", "SPY"],
+    "creditLines": ["META"],
+    "names": { "TSLA": "Tesla", "NVDA": "NVIDIA", "AAPL": "Apple", "PLTR": "Palantir", "META": "Meta", "GOOGL": "Alphabet", "SPY": "SPDR S&P 500" },
+    "prices": { "TSLA": 378.34, "NVDA": 224.41, "AAPL": 336.31, "PLTR": 191.53, "META": 778.25, "GOOGL": 342.66, "SPY": 766.89 }
+  }
+}

@@ -1,31 +1,31 @@
 const { expect } = require("chai");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, EQ, baseFixture, sink } = require("./fixtures");
+const { USDC, EQ, baseFixture, sink } = require("./fixtures");
 
 describe("FeeRouter and DrawdownRetire", function () {
   async function withFees() {
     const ctx = await baseFixture();
     const { well, position } = ctx.amd;
-    await sink(ctx, well, ctx.alice, USDG(10_000));
-    await position.accrueFees(0, USDG(1_000));
+    await sink(ctx, well, ctx.alice, USDC(10_000));
+    await position.accrueFees(0, USDC(1_000));
     await well.harvest();
-    await ctx.drawdown.connect(ctx.admin).setInputLimit(ctx.usdg, USDG(500));
+    await ctx.drawdown.connect(ctx.admin).setInputLimit(ctx.usdc, USDC(500));
     return ctx;
   }
 
   it("routes the whole protocol share to DrawdownRetire", async function () {
     const ctx = await loadFixture(withFees);
-    await ctx.feeRouter.route(ctx.usdg);
-    expect(await ctx.usdg.balanceOf(ctx.drawdown)).to.equal(USDG(300));
-    expect(await ctx.feeRouter.totalRouted(ctx.usdg)).to.equal(USDG(300));
+    await ctx.feeRouter.route(ctx.usdc);
+    expect(await ctx.usdc.balanceOf(ctx.drawdown)).to.equal(USDC(300));
+    expect(await ctx.feeRouter.totalRouted(ctx.usdc)).to.equal(USDC(300));
   });
 
   it("buys $WELL with fees and burns it", async function () {
     const ctx = await loadFixture(withFees);
-    await ctx.feeRouter.route(ctx.usdg);
+    await ctx.feeRouter.route(ctx.usdc);
     const supplyBefore = await ctx.wellToken.totalSupply();
 
-    await ctx.drawdown.connect(ctx.keeper).drawdown(ctx.usdg, USDG(300), EQ(29_000), "0x");
+    await ctx.drawdown.connect(ctx.keeper).drawdown(ctx.usdc, USDC(300), EQ(29_000), "0x");
 
     expect(supplyBefore - (await ctx.wellToken.totalSupply())).to.equal(EQ(30_000));
     expect(await ctx.drawdown.totalRetired()).to.equal(EQ(30_000));
@@ -34,22 +34,22 @@ describe("FeeRouter and DrawdownRetire", function () {
 
   it("bounds each run by input cap, interval, keeper role and halt", async function () {
     const ctx = await loadFixture(withFees);
-    await ctx.feeRouter.route(ctx.usdg);
+    await ctx.feeRouter.route(ctx.usdc);
     const d = ctx.drawdown;
 
-    await expect(d.connect(ctx.alice).drawdown(ctx.usdg, USDG(10), 1, "0x")).to.be.reverted;
-    await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(501), 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
-    await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 0, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
+    await expect(d.connect(ctx.alice).drawdown(ctx.usdc, USDC(10), 1, "0x")).to.be.reverted;
+    await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(501), 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
+    await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 0, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
 
-    await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(100), 1, "0x");
-    await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(100), 1, "0x")).to.be.revertedWithCustomError(d, "TooSoon");
+    await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(100), 1, "0x");
+    await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(100), 1, "0x")).to.be.revertedWithCustomError(d, "TooSoon");
 
     await time.increase(3600);
     await d.connect(ctx.guardian).halt();
-    await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(100), 1, "0x")).to.be.revertedWithCustomError(d, "IsHalted");
+    await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(100), 1, "0x")).to.be.revertedWithCustomError(d, "IsHalted");
     await expect(d.connect(ctx.guardian).resume()).to.be.reverted;
     await d.connect(ctx.admin).resume();
-    await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(100), 1, "0x");
+    await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(100), 1, "0x");
   });
 
   it("retires $WELL sent to it directly", async function () {

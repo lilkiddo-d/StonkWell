@@ -32,22 +32,27 @@ export default function DocsPage() {
 
         <Section id="overview" title="Overview">
           <p>
-            Stonkwell runs managed liquidity for Equity Tokens on Robinhood Chain. Each <strong>Well</strong> holds one
-            Equity Token / USDG position on Uniswap v4. You sink USDG, the Well earns swap fees from traders, and 70% of
+            Stonkwell runs managed liquidity for tokenized stocks on Elysium. Each <strong>Well</strong> holds one
+            stock token / USDC position on Uniswap v4. You sink USDC, the Well earns swap fees from traders, and 70% of
             those fees compound back into the Well. The other 30% is spent buying $WELL and burning it.
           </p>
           <p>
             Every contract is open source and verified. There are no off-chain valuations: Held Value, share prices and
-            collateral values are all computed on-chain from Chainlink prices.
+            collateral values are all computed on-chain from oracle prices.
+          </p>
+          <p>
+            <strong>Status:</strong> Stonkwell is launching on Elysium. Tokenized stocks and stock price feeds have been
+            announced for Elysium but are not live yet, so the contracts are not deployed there yet. Live numbers and
+            addresses appear in the app automatically once they are.
           </p>
         </Section>
 
         <Section id="wells" title="Wells">
           <ul>
-            <li><strong>Sinking into a Well.</strong> Deposit USDG and receive Well shares (ERC-4626). Your shares are your portion of the Well&apos;s Held Value.</li>
-            <li><strong>Ranges.</strong> A keeper places the Well&apos;s balances in a concentrated range around the Chainlink price and re-ranges when price moves. Rebalances revert if the price is stale or the pool has drifted more than 2% from the oracle.</li>
-            <li><strong>USDG exits.</strong> <code>withdraw</code>/<code>redeem</code> pull your slice of the range and sell Equity Token for USDG. The swap must clear within 1% of the oracle price, and you pay that cost, not the holders who stay.</li>
-            <li><strong>In-kind exits.</strong> <code>redeemInKind</code> returns your share of Equity Token and USDG with no swap and no price check. It works while paused, over weekends, and during oracle outages.</li>
+            <li><strong>Sinking into a Well.</strong> Deposit USDC and receive Well shares (ERC-4626). Your shares are your portion of the Well&apos;s Held Value.</li>
+            <li><strong>Ranges.</strong> A keeper places the Well&apos;s balances in a concentrated range around the oracle price and re-ranges when price moves. Rebalances revert if the price is stale or the pool has drifted more than 2% from the oracle.</li>
+            <li><strong>USDC exits.</strong> <code>withdraw</code>/<code>redeem</code> pull your slice of the range and sell the stock token for USDC. The swap must clear within 1% of the oracle price, and you pay that cost, not the holders who stay.</li>
+            <li><strong>In-kind exits.</strong> <code>redeemInKind</code> returns your share of the stock token and USDC with no swap and no price check. It works while paused, over weekends, and during oracle outages.</li>
             <li><strong>Caps.</strong> Each Well has a Held Value cap. Launch Wells open at $25,000 each and rise only through the timelock.</li>
           </ul>
         </Section>
@@ -65,11 +70,11 @@ export default function DocsPage() {
 
         <Section id="borrow" title="Borrow Desk">
           <p>
-            Each Credit Line is an isolated market for one Well. Lenders supply USDG and earn a variable rate. Borrowers
-            pledge Well shares and borrow USDG against them.
+            Each Credit Line is an isolated market for one Well. Lenders supply USDC and earn a variable rate. Borrowers
+            pledge Well shares and borrow USDC against them.
           </p>
           <ul>
-            <li>Collateral is valued at the Chainlink price. Pool prices never affect it.</li>
+            <li>Collateral is valued at the oracle price. Pool prices never affect it.</li>
             <li>The META Credit Line launches with a 40% max LTV, a 55% liquidation threshold, a 6% liquidation bonus and a 50% close factor.</li>
             <li>A single Credit Line may hold at most 30% of a Well&apos;s shares as collateral.</li>
             <li>Borrowing and liquidation need a fresh price. Repaying is always possible.</li>
@@ -79,12 +84,12 @@ export default function DocsPage() {
 
         <Section id="oracle" title="Prices and market hours">
           <p>
-            Equity Token prices come from Chainlink feeds that follow US market hours: 24 hours a day, five days a week,
-            with a 24-hour heartbeat. A price counts as fresh for up to 26 hours. Stonkwell also checks the USDG/USD feed
-            and the Equity Token&apos;s corporate-action flag.
+            Stock token prices come from on-chain price feeds that follow US market hours, five days a week. A price
+            counts as fresh for up to 26 hours. Stonkwell also checks a USDC/USD feed and each stock token&apos;s
+            corporate-action flag.
           </p>
           <p>
-            When a price is not fresh, sinking, USDG exits, rebalances, borrowing and liquidations pause automatically.
+            When a price is not fresh, sinking, USDC exits, rebalances, borrowing and liquidations pause automatically.
             In-kind exits and repayments stay open.
           </p>
         </Section>
@@ -100,12 +105,12 @@ export default function DocsPage() {
 
         <Section id="glossary" title="Glossary">
           <dl className="glossary">
-            <dt>Well</dt><dd>A managed Equity Token / USDG liquidity vault, for example the AMD Well.</dd>
-            <dt>Equity Token</dt><dd>A tokenized debt security on Robinhood Chain that tracks a stock or ETF.</dd>
-            <dt>Sinking into a Well</dt><dd>Depositing USDG into a Well.</dd>
-            <dt>Held Value</dt><dd>The total USDG value of a Well&apos;s assets at the oracle price.</dd>
+            <dt>Well</dt><dd>A managed stock token / USDC liquidity vault, for example the AMD Well.</dd>
+            <dt>Stock token</dt><dd>A token on Elysium that tracks a listed stock or ETF.</dd>
+            <dt>Sinking into a Well</dt><dd>Depositing USDC into a Well.</dd>
+            <dt>Held Value</dt><dd>The total USDC value of a Well&apos;s assets at the oracle price.</dd>
             <dt>Yield Rate</dt><dd>Recent fee income to Well holders, annualized. Historical, not a forecast.</dd>
-            <dt>Credit Line / Borrow Desk</dt><dd>Isolated USDG lending markets backed by Well shares.</dd>
+            <dt>Credit Line / Borrow Desk</dt><dd>Isolated USDC lending markets backed by Well shares.</dd>
             <dt>Programs</dt><dd>Managed allocations built from Wells and Credit Lines.</dd>
             <dt>Drawdown and retire</dt><dd>Spending the protocol fee share on $WELL and burning it.</dd>
             <dt>$WELL</dt><dd>Stonkwell&apos;s fixed-supply token.</dd>

@@ -1,7 +1,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, EQ, baseFixture } = require("./fixtures");
+const { USDC, EQ, baseFixture } = require("./fixtures");
 
 const DELAY = 48n * 3600n;
 
@@ -33,47 +33,47 @@ describe("FeeRouter", function () {
 
   describe("routing", function () {
     it("lets anyone forward the whole balance to DrawdownRetire", async function () {
-      const { feeRouter, usdg, drawdown, carol } = await loadFixture(routerFixture);
-      await usdg.mint(feeRouter, USDG(123));
-      expect(await feeRouter.connect(carol).route.staticCall(usdg)).to.equal(USDG(123));
-      const before = await usdg.balanceOf(drawdown);
-      await expect(feeRouter.connect(carol).route(usdg))
+      const { feeRouter, usdc, drawdown, carol } = await loadFixture(routerFixture);
+      await usdc.mint(feeRouter, USDC(123));
+      expect(await feeRouter.connect(carol).route.staticCall(usdc)).to.equal(USDC(123));
+      const before = await usdc.balanceOf(drawdown);
+      await expect(feeRouter.connect(carol).route(usdc))
         .to.emit(feeRouter, "Routed")
-        .withArgs(await usdg.getAddress(), await drawdown.getAddress(), USDG(123));
-      expect((await usdg.balanceOf(drawdown)) - before).to.equal(USDG(123));
-      expect(await usdg.balanceOf(feeRouter)).to.equal(0n);
-      expect(await feeRouter.totalRouted(usdg)).to.equal(USDG(123));
+        .withArgs(await usdc.getAddress(), await drawdown.getAddress(), USDC(123));
+      expect((await usdc.balanceOf(drawdown)) - before).to.equal(USDC(123));
+      expect(await usdc.balanceOf(feeRouter)).to.equal(0n);
+      expect(await feeRouter.totalRouted(usdc)).to.equal(USDC(123));
     });
 
     it("is a no-op on an empty balance", async function () {
-      const { feeRouter, usdg, carol } = await loadFixture(routerFixture);
-      expect(await feeRouter.connect(carol).route.staticCall(usdg)).to.equal(0n);
-      await expect(feeRouter.connect(carol).route(usdg)).not.to.emit(feeRouter, "Routed");
-      expect(await feeRouter.totalRouted(usdg)).to.equal(0n);
+      const { feeRouter, usdc, carol } = await loadFixture(routerFixture);
+      expect(await feeRouter.connect(carol).route.staticCall(usdc)).to.equal(0n);
+      await expect(feeRouter.connect(carol).route(usdc)).not.to.emit(feeRouter, "Routed");
+      expect(await feeRouter.totalRouted(usdc)).to.equal(0n);
     });
 
     it("accumulates totalRouted per token across calls", async function () {
-      const { feeRouter, usdg, other, bob } = await loadFixture(routerFixture);
-      await usdg.mint(feeRouter, USDG(10));
-      await feeRouter.connect(bob).route(usdg);
-      await usdg.mint(feeRouter, USDG(5));
-      await feeRouter.connect(bob).route(usdg);
-      expect(await feeRouter.totalRouted(usdg)).to.equal(USDG(15));
+      const { feeRouter, usdc, other, bob } = await loadFixture(routerFixture);
+      await usdc.mint(feeRouter, USDC(10));
+      await feeRouter.connect(bob).route(usdc);
+      await usdc.mint(feeRouter, USDC(5));
+      await feeRouter.connect(bob).route(usdc);
+      expect(await feeRouter.totalRouted(usdc)).to.equal(USDC(15));
       expect(await feeRouter.totalRouted(other)).to.equal(0n);
     });
 
     it("routes many tokens at once, skipping empty ones", async function () {
-      const { feeRouter, usdg, other, amd, drawdown, bob } = await loadFixture(routerFixture);
-      await usdg.mint(feeRouter, USDG(7));
+      const { feeRouter, usdc, other, amd, drawdown, bob } = await loadFixture(routerFixture);
+      await usdc.mint(feeRouter, USDC(7));
       await other.mint(feeRouter, EQ(3));
-      const tx = feeRouter.connect(bob).routeMany([usdg, amd.equity, other]);
+      const tx = feeRouter.connect(bob).routeMany([usdc, amd.equity, other]);
       await expect(tx)
         .to.emit(feeRouter, "Routed")
-        .withArgs(await usdg.getAddress(), await drawdown.getAddress(), USDG(7));
+        .withArgs(await usdc.getAddress(), await drawdown.getAddress(), USDC(7));
       await expect(tx)
         .to.emit(feeRouter, "Routed")
         .withArgs(await other.getAddress(), await drawdown.getAddress(), EQ(3));
-      expect(await usdg.balanceOf(feeRouter)).to.equal(0n);
+      expect(await usdc.balanceOf(feeRouter)).to.equal(0n);
       expect(await other.balanceOf(drawdown)).to.equal(EQ(3));
       expect(await feeRouter.totalRouted(amd.equity)).to.equal(0n);
       await feeRouter.connect(bob).routeMany([]);
@@ -81,17 +81,17 @@ describe("FeeRouter", function () {
 
     it("forwards a Well's harvested protocol share end to end", async function () {
       const ctx = await loadFixture(routerFixture);
-      const { feeRouter, usdg, drawdown, amd, alice, carol } = ctx;
-      await usdg.connect(alice).approve(amd.well, USDG(1_000));
-      await amd.well.connect(alice).deposit(USDG(1_000), alice.address);
-      await amd.position.accrueFees(EQ(1), USDG(100));
+      const { feeRouter, usdc, drawdown, amd, alice, carol } = ctx;
+      await usdc.connect(alice).approve(amd.well, USDC(1_000));
+      await amd.well.connect(alice).deposit(USDC(1_000), alice.address);
+      await amd.position.accrueFees(EQ(1), USDC(100));
       await amd.well.connect(carol).harvest();
       const bpsShare = await amd.well.protocolShareBps();
-      const expectedUsdg = (USDG(100) * bpsShare) / 10_000n;
-      expect(await usdg.balanceOf(feeRouter)).to.equal(expectedUsdg);
-      const before = await usdg.balanceOf(drawdown);
-      await feeRouter.connect(carol).routeMany([usdg, amd.equity]);
-      expect((await usdg.balanceOf(drawdown)) - before).to.equal(expectedUsdg);
+      const expectedUsdc = (USDC(100) * bpsShare) / 10_000n;
+      expect(await usdc.balanceOf(feeRouter)).to.equal(expectedUsdc);
+      const before = await usdc.balanceOf(drawdown);
+      await feeRouter.connect(carol).routeMany([usdc, amd.equity]);
+      expect((await usdc.balanceOf(drawdown)) - before).to.equal(expectedUsdc);
       expect(await amd.equity.balanceOf(drawdown)).to.equal((EQ(1) * bpsShare) / 10_000n);
     });
   });
@@ -139,7 +139,7 @@ describe("FeeRouter", function () {
     });
 
     it("enforces the 48h delay, then redirects future routes", async function () {
-      const { feeRouter, admin, usdg, drawdown, next, carol } = await loadFixture(routerFixture);
+      const { feeRouter, admin, usdc, drawdown, next, carol } = await loadFixture(routerFixture);
       const tx = await feeRouter.connect(admin).proposeDestination(next.address);
       const proposedAt = BigInt(await time.latest());
       await expect(tx).to.emit(feeRouter, "DestinationProposed").withArgs(next.address, proposedAt + DELAY);
@@ -147,10 +147,10 @@ describe("FeeRouter", function () {
       expect(await feeRouter.pendingSince()).to.equal(proposedAt);
 
       // routes keep going to the current destination while the change is pending
-      await usdg.mint(feeRouter, USDG(1));
-      await feeRouter.connect(carol).route(usdg);
-      expect(await usdg.balanceOf(drawdown)).to.be.gte(USDG(1));
-      expect(await usdg.balanceOf(next)).to.equal(0n);
+      await usdc.mint(feeRouter, USDC(1));
+      await feeRouter.connect(carol).route(usdc);
+      expect(await usdc.balanceOf(drawdown)).to.be.gte(USDC(1));
+      expect(await usdc.balanceOf(next)).to.equal(0n);
 
       await time.setNextBlockTimestamp(proposedAt + DELAY - 1n);
       await expect(feeRouter.connect(admin).executeDestination()).to.be.revertedWithCustomError(feeRouter, "NotReady");
@@ -167,11 +167,11 @@ describe("FeeRouter", function () {
         "NothingPending"
       );
 
-      await usdg.mint(feeRouter, USDG(2));
-      await expect(feeRouter.connect(carol).route(usdg))
+      await usdc.mint(feeRouter, USDC(2));
+      await expect(feeRouter.connect(carol).route(usdc))
         .to.emit(feeRouter, "Routed")
-        .withArgs(await usdg.getAddress(), next.address, USDG(2));
-      expect(await usdg.balanceOf(next)).to.equal(USDG(2));
+        .withArgs(await usdc.getAddress(), next.address, USDC(2));
+      expect(await usdc.balanceOf(next)).to.equal(USDC(2));
     });
 
     it("restarts the clock when a new destination is proposed", async function () {

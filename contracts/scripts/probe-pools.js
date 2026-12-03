@@ -1,9 +1,9 @@
-// Reads live Robinhood Chain state to find hookless Equity Token / USDG v4 pools and check oracle feeds.
+// Reads live Elysium state to find hookless stock token / USDC v4 pools and check their price feeds.
 // Usage: node scripts/probe-pools.js
 const { ethers } = require("ethers");
-const config = require("../config/robinhood.json");
+const config = require("../config/elysium.json");
 
-const RPC = process.env.ROBINHOOD_RPC_URL || config.network.rpcUrl;
+const RPC = process.env.ELYSIUM_RPC_URL || config.network.rpcUrl;
 const POOLS_SLOT = 6n;
 const FEE_TIERS = [
   [3000, 60],
@@ -27,19 +27,24 @@ async function main() {
   console.log("chainId", (await provider.getNetwork()).chainId);
   console.log("positionManager.poolManager()", await posm.poolManager(), "nextTokenId", await posm.nextTokenId());
 
-  const usdg = config.tokens.usdg.address;
+  const usdc = config.tokens.usdc.address;
   const coder = ethers.AbiCoder.defaultAbiCoder();
   const results = {};
 
-  for (const [ticker, t] of Object.entries(config.equityTokens)) {
+  const tokens = Object.entries(config.equityTokens).filter(([t, v]) => !t.startsWith("_") && v.address && v.priceFeed);
+  if (!tokens.length) {
+    console.log("No stock tokens with price feeds in config/elysium.json yet. Nothing to probe.");
+    return;
+  }
+  for (const [ticker, t] of tokens) {
     const feed = new ethers.Contract(
-      t.chainlinkFeed,
+      t.priceFeed,
       ["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)", "function description() view returns (string)"],
       provider
     );
     const [, answer, , updatedAt] = await feed.latestRoundData();
     const oraclePrice = Number(answer) / 1e8;
-    const [c0, c1] = BigInt(t.address) < BigInt(usdg) ? [t.address, usdg] : [usdg, t.address];
+    const [c0, c1] = BigInt(t.address) < BigInt(usdc) ? [t.address, usdc] : [usdc, t.address];
     const equityIsToken0 = c0.toLowerCase() === t.address.toLowerCase();
 
     let best = null;
@@ -57,9 +62,9 @@ async function main() {
       const liquidity = BigInt(await pm.extsload(liqSlot)) & ((1n << 128n) - 1n);
       const raw = Number(sqrtP) / 2 ** 96;
       const price1per0 = raw * raw;
-      const usdgPerEquity = equityIsToken0 ? (price1per0 * 1e18) / 1e6 : 1e18 / 1e6 / price1per0;
-      const offBps = Math.round(((usdgPerEquity - oraclePrice) / oraclePrice) * 10_000);
-      const entry = { fee, tickSpacing: spacing, poolId: id, spotUsdg: +usdgPerEquity.toFixed(4), offBps, liquidity: liquidity.toString() };
+      const usdcPerEquity = equityIsToken0 ? (price1per0 * 1e18) / 1e6 : 1e18 / 1e6 / price1per0;
+      const offBps = Math.round(((usdcPerEquity - oraclePrice) / oraclePrice) * 10_000);
+      const entry = { fee, tickSpacing: spacing, poolId: id, spotUsdc: +usdcPerEquity.toFixed(4), offBps, liquidity: liquidity.toString() };
       // Wells are liquidity providers: prefer the 0.30% and 1% tiers, where fees pay for the price risk. The
       // 0.05% and 0.01% tiers are only a fallback when neither of those has liquidity.
       const lpTier = fee >= 3000;
@@ -68,9 +73,9 @@ async function main() {
       if (!best || (lpTier && !bestLp) || (lpTier === bestLp && liquidity > BigInt(best.liquidity))) best = entry;
     }
     results[ticker] = { oracleUsd: oraclePrice, updatedAt: new Date(Number(updatedAt) * 1000).toISOString(), pool: best };
-    console.log(ticker.padEnd(6), "oracle", oraclePrice.toFixed(2), "pool", best ? `${best.fee}/${best.tickSpacing} spot ${best.spotUsdg} off ${best.offBps}bps L=${best.liquidity}` : "none");
+    console.log(ticker.padEnd(6), "oracle", oraclePrice.toFixed(2), "pool", best ? `${best.fee}/${best.tickSpacing} spot ${best.spotUsdc} off ${best.offBps}bps L=${best.liquidity}` : "none");
   }
-  require("fs").writeFileSync(require("path").join(__dirname, "../config/robinhood.pools.json"), JSON.stringify(results, null, 2));
+  require("fs").writeFileSync(require("path").join(__dirname, "../config/elysium.pools.json"), JSON.stringify(results, null, 2));
 }
 
 main().catch((e) => {

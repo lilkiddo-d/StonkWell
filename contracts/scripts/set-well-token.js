@@ -1,6 +1,6 @@
 // Plugs $WELL into a deployment made before the token launched: calls DrawdownRetire.setWellToken once, from
 // the deployer (the recorded wellTokenSetter), after checking the token. Permanent once sent.
-//   WELL_TOKEN_ADDRESS=0x... npx hardhat run scripts/set-well-token.js --network robinhood
+//   WELL_TOKEN_ADDRESS=0x... npx hardhat run scripts/set-well-token.js --network elysium
 // Updates deployments/<network>.json so the app and keeper pick the address up.
 const fs = require("fs");
 const path = require("path");

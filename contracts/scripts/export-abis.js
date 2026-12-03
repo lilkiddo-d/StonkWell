@@ -29,7 +29,7 @@ fs.writeFileSync(path.join(OUT_DIR, "abis.ts"), abis);
 const deployments = {};
 const dir = path.join(__dirname, "..", "deployments");
 if (fs.existsSync(dir)) {
-  for (const f of fs.readdirSync(dir).filter((f) => f === "robinhood.json" || f === "localhost.json")) {
+  for (const f of fs.readdirSync(dir).filter((f) => f === "elysium.json" || f === "localhost.json")) {
     const d = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
     if (d.network === "hardhat") continue;
     deployments[d.chainId] = d;
@@ -42,7 +42,7 @@ fs.writeFileSync(
     `export type Deployment = {
   network: string;
   chainId: number;
-  usdg: \`0x\${string}\`;
+  usdc: \`0x\${string}\`;
   wellToken: \`0x\${string}\` | null;
   oracle: \`0x\${string}\`;
   feeRouter: \`0x\${string}\`;
@@ -54,16 +54,18 @@ fs.writeFileSync(
   [key: string]: unknown;
 };\n`
 );
-const config = require("../config/robinhood.json");
+const config = require("../config/elysium.json");
 const catalog = {
   chainId: config.network.chainId,
-  usdg: config.tokens.usdg.address,
+  usdc: config.tokens.usdc.address,
   equityTokens: Object.fromEntries(
-    Object.entries(config.equityTokens).map(([t, v]) => [t, { name: v.name, address: v.address }])
+    Object.entries(config.equityTokens)
+      .filter(([t]) => !t.startsWith("_"))
+      .map(([t, v]) => [t, { name: v.name, address: v.address }])
   ),
   launchWells: config.launch.wells,
   launchCreditLines: config.launch.creditLines,
-  heldValueCapUsdg: config.launch.heldValueCapUsdg,
+  heldValueCapUsdc: config.launch.heldValueCapUsdc,
 };
 fs.writeFileSync(
   path.join(OUT_DIR, "catalog.ts"),

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConnectButton } from "./ConnectButton";
+import { Mark } from "./Mark";
 import { MarketChip } from "./MarketChip";
 
 const NAV = [
@@ -21,7 +22,7 @@ export function Header() {
   return (
     <header className="header">
       <Link href="/" className="brand">
-        <span className="brand-mark" aria-hidden />STONKWELL
+        <Mark className="brand-mark" />STONKWELL
       </Link>
       <nav id="site-nav" className={open ? "nav open" : "nav"}>
         {NAV.map((n) => (

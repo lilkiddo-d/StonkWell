@@ -1,32 +1,66 @@
-# Launch day
+# Launch checklist (Elysium)
 
-Everything below was rehearsed on a copy of Robinhood Chain on 2026-09-28: preflight, the full live deploy with a Pons token as $WELL, and the timelock handoff (schedule, early execute rejected, execute after 48h, timelock owns everything).
+Stonkwell launches on **Elysium** (chain 99901, gas paid in HYPE). Explorer: https://elysium.kinetiq.xyz/explorer.
 
-## Before you start
+## 0. Prerequisite: stock tokens and price feeds
+
+Elysium already has what Stonkwell needs from the chain itself: Uniswap v4 (PoolManager, PositionManager, Permit2) and USDC are live, and their addresses are in `contracts/config/elysium.json`.
+
+What is **not** live yet:
+- **Tokenized stocks.** xStocks has announced Elysium support; nothing is trading yet.
+- **Stock price feeds.** Each Well needs an AggregatorV3-compatible USD feed for its stock (Chainlink, RedStone push, Chronicle and others expose this interface), plus a USDC/USD feed.
+- **Liquid hookless stock / USDC pools** on Uniswap v4 for each launch stock.
+
+Until those exist, the deploy script refuses a live deploy and the preflight fails with "no stock tokens or price feeds configured yet". That is expected. Nothing below can run before this step is done.
+
+## 1. Fill in `contracts/config/elysium.json`
+
+When stocks and feeds go live:
+
+| Section | What to fill in |
+|---|---|
+| `priceFeeds.usdcUsdFeed` | The USDC/USD feed address. |
+| `priceFeeds.sequencerUptimeFeed` | Leave `null` unless a sequencer-uptime feed is published for Elysium. It can also be set later through the timelock. |
+| `priceFeeds.usdcMaxAge`, `equityMaxAge` | Longest accepted price age in seconds (default 93,600 = 26 hours). Match them to the feeds' heartbeats: a 24-hour heartbeat plus 2 hours of slack. |
+| `equityTokens` | One entry per stock, keyed by ticker: `{ "name": "...", "address": "0x...", "priceFeed": "0x..." }`. |
+| `launch.wells` | The tickers to open as Wells at launch, for example `["TSLA", "NVDA"]`. Pick only stocks whose pool has real liquidity and tracks the feed closely. |
+| `launch.creditLines` | Tickers that also get a Credit Line. Each must be in `launch.wells`. |
+| `wellPool` | Can wait until $WELL trades (step 8). |
+
+Then refresh the pool data:
+
+```powershell
+cd contracts
+node scripts\probe-pools.js
+```
+
+It finds the hookless stock / USDC pool for each stock (preferring the 0.30% and 1% fee tiers), compares its price with the feed, and writes `config/elysium.pools.json`, which the deploy script uses for each Well's fee tier. The probe's price comparison assumes 18-decimal stock tokens and 8-decimal feeds; check its output by hand if a token or feed differs.
+
+## 2. Before you start
 
 | You need | Notes |
 |---|---|
-| **$WELL (optional at deploy)** | Deploy first and launch $WELL on Pons afterwards (step 7), so snipers get no window while the site is not live. Or launch it first and put its address in `launch.env`. Either way it needs 18 decimals and a working `burn()`; Pons tokens pass. |
-| **Admin multisig** | A Safe (safe.global) on Robinhood Chain. Controls settings through the 48h timelock. |
+| **$WELL (optional at deploy)** | You can deploy first and plug $WELL in afterwards (step 7), so snipers get no window while the site is not live. Or launch it first and put its address in `launch.env`. Either way it needs 18 decimals and a working `burn(uint256)`. |
+| **Admin multisig** | A Safe on Elysium. Controls settings through the 48h timelock. |
 | **Guardian multisig** | A *different* Safe, with different signers. Can pause in an emergency. |
-| **Keeper wallet** | A normal wallet with a little ETH for gas. Runs the keeper bot. |
-| **Treasury multisig** | Can be your team Safe. |
-| **Deployer wallet** | A fresh wallet with **0.01 ETH** on Robinhood Chain. The full deploy costs about 0.001 ETH at today's gas price. Controls nothing once the handoff is done. |
-| **Market hours** | Deploy while US markets are open. Chainlink stock prices stop updating when markets close; the deploy still works, but Wells stay closed to deposits until prices update. |
+| **Keeper wallet** | A normal wallet with a little HYPE for gas. Runs the keeper bot. |
+| **Treasury multisig** | Can be your team Safe. Receives the $WELL supply only if the deploy script mints $WELL itself. |
+| **Deployer wallet** | A fresh wallet with at least **0.5 HYPE** (the preflight checks this). Controls nothing once the handoff is done, except setting $WELL once if you deploy without it. |
+| **Market hours** | Deploy while US markets are open. Stock feeds stop updating when markets close; the deploy still works, but Wells stay closed to deposits until prices update. |
 
-## 1. Fill in your addresses
+## 3. Fill in your addresses
 
-Copy `launch.env.example` to `launch.env` in the repo root and fill in the four role addresses. Leave `WELL_TOKEN_ADDRESS` empty to deploy before $WELL exists. `launch.env` is gitignored. **Never put a private key in it.**
+Copy `launch.env.example` to `launch.env` in the repo root and fill in the four role addresses. Leave `WELL_TOKEN_ADDRESS` empty to deploy before $WELL exists. Optionally set `ELYSIUM_RPC_URL` to a private RPC. `launch.env` is gitignored. **Never put a private key in it.**
 
-## 2. Rehearse (optional, free)
+## 4. Rehearse (free)
 
 ```powershell
 .\launch.ps1 -Rehearsal
 ```
 
-Runs every check and a full deploy on a local copy of the chain. Nothing is sent.
+Refreshes pool data, runs the preflight, and does a full deploy on a local copy of Elysium. Nothing is sent.
 
-## 3. Deploy
+## 5. Deploy
 
 ```powershell
 .\launch.ps1
@@ -34,21 +68,22 @@ Runs every check and a full deploy on a local copy of the chain. Nothing is sent
 
 It will:
 1. Ask for the deployer private key with hidden input. It stays in that PowerShell window only and is cleared when the script ends.
-2. Refresh live pool data and run the preflight. Any `FAIL` stops everything before gas is spent. `warn` lines are informational; for example, a role address that is a plain wallet instead of a Safe.
-3. Ask you to type `DEPLOY`, then deploy. If the connection to the Robinhood RPC drops (it happens on this PC), it retries up to 3 times with a fresh full deployment. A half-finished attempt holds no funds and the app never lists it.
+2. Refresh live pool data (`probe-pools.js`) and run the preflight (`preflight.js`). Any `FAIL` stops everything before gas is spent. `warn` lines are informational; for example, a role address that is a plain wallet instead of a Safe, or a stock price that is old because the market is closed.
+3. Ask you to type `DEPLOY`, then deploy. If the connection to the RPC drops, it retries up to 3 times with a fresh full deployment. A half-finished attempt holds no funds and the app never lists it.
 4. Export the addresses into the website and build it.
 
-If it keeps failing on connection errors, try another internet connection, or set `ROBINHOOD_RPC_URL` in `launch.env` to a private RPC.
+The addresses are written to `contracts/deployments/elysium.json`. If it keeps failing on connection errors, try another connection or set `ELYSIUM_RPC_URL` in `launch.env`.
 
-## 4. Publish the site
+## 6. Publish the site
 
-Commit and push `contracts/deployments/robinhood.json` and `app/src/generated/`, then merge to `main`. Netlify rebuilds and the site switches from "not live yet" to live.
+Commit and push `contracts/deployments/elysium.json` and `app/src/generated/`, then merge to `main`. Netlify rebuilds and the site switches from "not live yet" to live.
 
 In Netlify's environment variables:
-- The "Trade $WELL on Pons" button links to your token's Pons page automatically. Nothing to set.
+- Optionally set `NEXT_PUBLIC_ELYSIUM_RPC_URL` to a private RPC.
+- Set `NEXT_PUBLIC_WELL_TRADE_URL` once $WELL trades, to show the "Trade $WELL" button.
 - Make sure `NEXT_PUBLIC_ENABLE_LOCAL` is **not** set.
 
-## 5. Hand control to the timelock (admin multisig)
+## 7. Hand control to the timelock (admin multisig)
 
 ```powershell
 node contracts\scripts\timelock-accept.js
@@ -58,24 +93,28 @@ It prints two Safe transactions and the current status:
 - **Step 1, now:** schedule. In the admin Safe: New transaction > Transaction Builder > paste `to` and `data`.
 - **Step 2, after 48 hours:** execute. Run the script again; it says `READY` when it's time.
 
-Until step 2 is done, the deployer wallet still owns the oracle, registry and swap adapter. Keep that key safe for those 48 hours, then it controls nothing.
+Until step 2 is done, the deployer wallet still owns the oracle, registry and swap adapter. Keep that key safe for those 48 hours.
 
-## 6. Start the keeper
+## 8. Start the keeper
 
-In the `keeper` folder: `.\start.ps1` for a dry run (sends nothing), then `.\start.ps1 -Live`, which asks for the keeper
-wallet's key with hidden input. Its first live cycle places each Well's price range, so run it before announcing.
+In the `keeper` folder: `.\start.ps1` for a dry run (sends nothing), then `.\start.ps1 -Live`, which asks for the keeper wallet's key with hidden input. Its first live cycle places each Well's price range, so run it before announcing. See [`keeper/README.md`](../keeper/README.md).
 
-## 7. Launch $WELL on Pons and plug it in
+Seed each Well with a small deposit before opening it publicly.
 
-Deployed without a token, the site shows "$WELL launching soon" and protocol fees wait in the burn contract. When you are ready:
+## 9. $WELL: plug it in and register its pool
 
-1. Launch $WELL on Pons and copy its address.
-2. Run `.\set-token.ps1`. It asks for the token address and the deployer key (hidden), checks the token, and sends one transaction. **It is permanent:** only the deployer wallet can do it, only once, and the address can never change afterwards.
-3. The site picks $WELL up from the contract within about 20 seconds; the keeper does on its next cycle. Commit `contracts\deploymentsobinhood.json` so the records match.
+Deployed without a token, the site shows "$WELL launching on Elysium soon" and protocol fees wait in the burn contract. Where $WELL trades is still to be decided; any Uniswap v4 pool paired with USDC or native HYPE works.
 
-Do this before the 48h timelock handoff completes or after, it doesn't matter: this power belongs to the deployer wallet alone and is not part of the handoff. Keep that key safe until $WELL is set.
+1. **Set the token** (only if you deployed without it). Run `.\set-token.ps1`. It asks for the token address and the deployer key (hidden), checks the token (18 decimals, working `burn`), and sends one transaction. **It is permanent:** only the deployer wallet can do it, only once, and the address can never change afterwards. Commit `contracts\deployments\elysium.json` afterwards so the records match. This power belongs to the deployer alone and is not part of the timelock handoff, so it can happen before or after step 7.
+2. **Describe the pool.** Fill in `wellPool` in `config/elysium.json`: `pairedWith` (`"USDC"` or `"HYPE"`), `fee`, `tickSpacing`, and `hook` (`null` for a hookless pool; a hook address if the pool has one).
+3. **Register it.** Run `node contracts\scripts\register-well-pool.js`. It checks the pool exists and has liquidity, then prints the transactions: direct transactions from the deployer wallet if the handoff is not executed yet, or a timelock schedule/execute pair for the admin Safe afterwards. A hooked pool gets `setHookAllowed` in the same batch.
+4. **Keeper route.** The keeper's default drawdown route is `IN → USDC → WELL`, which fits a USDC-paired pool. For a HYPE-paired pool, set `drawdown.defaultRoute` in `keeper/config.json` to `["IN","USDC","HYPE","WELL"]`, and also register a hookless HYPE/USDC pool on the swap adapter (`setPool`, through the timelock after the handoff); `register-well-pool.js` registers only the $WELL pool itself.
+5. **Size the runs.** Keep `DrawdownRetire.maxInputPerRun` small relative to the $WELL pool's depth (launch: 250 USDC and 0.5 stock token per run, one run per hour). There is no $WELL price feed, so the run limit is the real bound on price impact.
+
+The keeper starts buying and burning on its next cycle; until the pool is registered its quotes fail and it skips drawdowns.
 
 ## Known limits at launch
 
-- **Buy-and-burn of $WELL starts once $WELL graduates on Pons.** Its trading pool only exists after graduation. Until then, protocol fees collect safely in the DrawdownRetire contract (which has no withdrawal path). When it graduates, run `node contracts\scripts\register-well-pool.js`: it checks the pool is live and prints the one transaction that registers it (from the deployer wallet before the 48h handoff, from the admin Safe after). The keeper then starts buying and burning on its next cycle.
-- **No external audit yet.** Caps start small: $25,000 per Well, and the META Credit Line takes $10,000 in supply and $5,000 in borrows.
+- **Buy-and-burn starts once the $WELL pool is registered.** Until then, protocol fees collect safely in DrawdownRetire, which has no withdrawal path.
+- **No sequencer-uptime feed** for Elysium yet. The guardian should pause during any announced chain incident.
+- **No external audit yet.** Caps start small: $25,000 per Well, and each Credit Line takes $10,000 in supply and $5,000 in borrows.

@@ -15,14 +15,14 @@ import {IWellPosition} from "./interfaces/IWellPosition.sol";
 import {ISwapAdapter} from "./interfaces/ISwapAdapter.sol";
 
 /// @title Well
-/// @notice ERC-4626 Well for a single Equity Token / USDG Uniswap v4 pool. Users sink USDG and
+/// @notice ERC-4626 Well for a single Equity Token / USDC Uniswap v4 pool. Users sink USDC and
 ///         receive Well shares; the keeper places idle balances into a concentrated range, and
 ///         swap fees compound for shareholders after the protocol share goes to the FeeRouter.
 /// @dev Pausing blocks sinking and rebalancing only. `redeemInKind` never needs a price and
 ///      stays open while paused or while the oracle is stale.
 contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     /// @notice Release of the Stonkwell contracts this deployment was built from.
-    string public constant VERSION = "1.2.0";
+    string public constant VERSION = "2.0.0";
 
     using SafeERC20 for IERC20;
 
@@ -47,9 +47,9 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     uint16 public maxSwapLossBps = 100;
 
     uint256 public grossEquityFees;
-    uint256 public grossUsdgFees;
+    uint256 public grossUsdcFees;
 
-    event FeesHarvested(uint256 equityFees, uint256 usdgFees, uint256 protocolEquity, uint256 protocolUsdg);
+    event FeesHarvested(uint256 equityFees, uint256 usdcFees, uint256 protocolEquity, uint256 protocolUsdc);
     event Rebalanced(int24 tickLower, int24 tickUpper, uint128 liquidity);
     event RedeemedInKind(
         address indexed caller,
@@ -57,7 +57,7 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         address indexed owner,
         uint256 shares,
         uint256 equityAmount,
-        uint256 usdgAmount
+        uint256 usdcAmount
     );
     event HeldValueCapSet(uint256 cap);
     event ProtocolShareSet(uint16 bps);
@@ -69,7 +69,7 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     error Slippage();
 
     struct Config {
-        IERC20 usdg;
+        IERC20 usdc;
         IERC20 equityToken;
         IWellPosition position;
         IWellOracle oracle;
@@ -83,7 +83,7 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
 
     constructor(Config memory c, string memory name_, string memory symbol_)
         ERC20(name_, symbol_)
-        ERC4626(c.usdg)
+        ERC4626(c.usdc)
     {
         if (
             address(c.equityToken) == address(0) || address(c.position) == address(0)
@@ -107,14 +107,14 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
 
     function totalAssets() public view override returns (uint256) {
         (uint256 e, uint256 u) = holdings();
-        return u + (e == 0 ? 0 : oracle.usdgValue(address(equityToken), e));
+        return u + (e == 0 ? 0 : oracle.usdcValue(address(equityToken), e));
     }
 
-    /// @notice Equity Token and USDG backing all shares: idle balances plus the range's principal.
-    function holdings() public view returns (uint256 equityAmount, uint256 usdgAmount) {
-        (equityAmount, usdgAmount) = position.balances();
+    /// @notice Equity Token and USDC backing all shares: idle balances plus the range's principal.
+    function holdings() public view returns (uint256 equityAmount, uint256 usdcAmount) {
+        (equityAmount, usdcAmount) = position.balances();
         equityAmount += equityToken.balanceOf(address(this));
-        usdgAmount += IERC20(asset()).balanceOf(address(this));
+        usdcAmount += IERC20(asset()).balanceOf(address(this));
     }
 
     function priceFresh() public view returns (bool) {
@@ -166,7 +166,7 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         return super.mint(shares, receiver);
     }
 
-    /// @notice Exits to exactly `assets` USDG. Any loss from selling Equity Token to raise the USDG is
+    /// @notice Exits to exactly `assets` USDC. Any loss from selling Equity Token to raise the USDC is
     ///         paid in extra shares, so `previewWithdraw` is a lower bound on the shares burned.
     function withdraw(uint256 assets, address receiver, address owner)
         public
@@ -180,13 +180,13 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         if (assets > maxAssets) revert ERC4626ExceededMaxWithdraw(owner, assets, maxAssets);
         uint256 valueBefore = totalAssets();
         uint256 supply = totalSupply();
-        uint256 loss = _raiseUsdg(assets);
+        uint256 loss = _raiseUsdc(assets);
         shares = Math.mulDiv(assets + loss, supply + 10 ** _decimalsOffset(), valueBefore + 1, Math.Rounding.Ceil);
         _withdraw(_msgSender(), receiver, owner, assets, shares);
     }
 
-    /// @notice Burns exactly `shares` for USDG. Any loss from selling Equity Token to raise the USDG is
-    ///         deducted from the payout, so `previewRedeem` is an upper bound on the USDG received.
+    /// @notice Burns exactly `shares` for USDC. Any loss from selling Equity Token to raise the USDC is
+    ///         deducted from the payout, so `previewRedeem` is an upper bound on the USDC received.
     function redeem(uint256 shares, address receiver, address owner)
         public
         override
@@ -198,64 +198,64 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         uint256 maxShares = maxRedeem(owner);
         if (shares > maxShares) revert ERC4626ExceededMaxRedeem(owner, shares, maxShares);
         uint256 gross = previewRedeem(shares);
-        assets = gross - _raiseUsdg(gross);
+        assets = gross - _raiseUsdc(gross);
         _withdraw(_msgSender(), receiver, owner, assets, shares);
     }
 
-    /// @notice Burns shares for their pro-rata Equity Token and USDG without any swap or price check.
+    /// @notice Burns shares for their pro-rata Equity Token and USDC without any swap or price check.
     function redeemInKind(
         uint256 shares,
         address receiver,
         address owner,
         uint256 minEquity,
-        uint256 minUsdg
-    ) external nonReentrant returns (uint256 equityOut, uint256 usdgOut) {
+        uint256 minUsdc
+    ) external nonReentrant returns (uint256 equityOut, uint256 usdcOut) {
         if (shares == 0) revert InvalidConfig();
         if (msg.sender != owner) _spendAllowance(owner, msg.sender, shares);
         _harvest();
-        IERC20 usdg = IERC20(asset());
+        IERC20 usdc = IERC20(asset());
         uint256 supply = totalSupply();
         equityOut = Math.mulDiv(equityToken.balanceOf(address(this)), shares, supply);
-        usdgOut = Math.mulDiv(usdg.balanceOf(address(this)), shares, supply);
+        usdcOut = Math.mulDiv(usdc.balanceOf(address(this)), shares, supply);
         _burn(owner, shares);
         (uint256 pe, uint256 pu) = position.withdrawPortion(shares, supply);
         equityOut += pe;
-        usdgOut += pu;
-        if (equityOut < minEquity || usdgOut < minUsdg) revert Slippage();
+        usdcOut += pu;
+        if (equityOut < minEquity || usdcOut < minUsdc) revert Slippage();
         equityToken.safeTransfer(receiver, equityOut);
-        usdg.safeTransfer(receiver, usdgOut);
-        emit RedeemedInKind(msg.sender, receiver, owner, shares, equityOut, usdgOut);
+        usdc.safeTransfer(receiver, usdcOut);
+        emit RedeemedInKind(msg.sender, receiver, owner, shares, equityOut, usdcOut);
     }
 
-    /// @dev Tops the Well's USDG balance up to `target`: pulls enough of the range to cover the gap
+    /// @dev Tops the Well's USDC balance up to `target`: pulls enough of the range to cover the gap
     ///      after the worst allowed swap loss, then sells Equity Token. Returns the drop in Held Value
     ///      this caused, which the exiting holder pays.
-    function _raiseUsdg(uint256 target) private returns (uint256 loss) {
-        IERC20 usdg = IERC20(asset());
-        uint256 held = usdg.balanceOf(address(this));
+    function _raiseUsdc(uint256 target) private returns (uint256 loss) {
+        IERC20 usdc = IERC20(asset());
+        uint256 held = usdc.balanceOf(address(this));
         if (held >= target) return 0;
         uint256 valueBefore = totalAssets();
-        _pullUsdg(usdg, target, held);
+        _pullUsdc(usdc, target, held);
         uint256 valueAfter = totalAssets();
         loss = valueBefore > valueAfter ? valueBefore - valueAfter : 0;
     }
 
-    function _pullUsdg(IERC20 usdg, uint256 target, uint256 held) private {
+    function _pullUsdc(IERC20 usdc, uint256 target, uint256 held) private {
         (uint256 pe, uint256 pu) = position.balances();
-        uint256 positionValue = pu + oracle.usdgValue(address(equityToken), pe);
+        uint256 positionValue = pu + oracle.usdcValue(address(equityToken), pe);
         if (positionValue != 0) {
             uint256 needed = Math.mulDiv(target - held, BPS, BPS - maxSwapLossBps, Math.Rounding.Ceil);
             position.withdrawPortion(Math.min(needed, positionValue), positionValue);
         }
-        held = usdg.balanceOf(address(this));
+        held = usdc.balanceOf(address(this));
         if (held >= target) return;
         uint256 toSell = Math.min(
             equityToken.balanceOf(address(this)),
-            oracle.fromUsdgValue(
+            oracle.fromUsdcValue(
                 address(equityToken), Math.mulDiv(target - held, BPS, BPS - maxSwapLossBps, Math.Rounding.Ceil)
             ) + 1
         );
-        if (toSell != 0) _swapChecked(equityToken, usdg, toSell, "");
+        if (toSell != 0) _swapChecked(equityToken, usdc, toSell, "");
     }
 
     // ---------------------------------------------------------------- keeper
@@ -265,20 +265,20 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     function rebalance(
         int24 tickLower,
         int24 tickUpper,
-        bool sellUsdg,
+        bool sellUsdc,
         uint256 swapAmount,
         bytes calldata route
     ) external onlyRole(KEEPER_ROLE) whenNotPaused nonReentrant {
         _harvest();
         _checkPool();
         position.exitAll();
-        IERC20 usdg = IERC20(asset());
+        IERC20 usdc = IERC20(asset());
         if (swapAmount != 0) {
-            if (sellUsdg) _swapChecked(usdg, equityToken, swapAmount, route);
-            else _swapChecked(equityToken, usdg, swapAmount, route);
+            if (sellUsdc) _swapChecked(usdc, equityToken, swapAmount, route);
+            else _swapChecked(equityToken, usdc, swapAmount, route);
         }
         equityToken.safeTransfer(address(position), equityToken.balanceOf(address(this)));
-        usdg.safeTransfer(address(position), usdg.balanceOf(address(this)));
+        usdc.safeTransfer(address(position), usdc.balanceOf(address(this)));
         uint128 liquidity = position.enter(tickLower, tickUpper);
         emit Rebalanced(tickLower, tickUpper, liquidity);
     }
@@ -292,7 +292,7 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         (uint256 fe, uint256 fu) = position.collectFees();
         if (fe == 0 && fu == 0) return;
         grossEquityFees += fe;
-        grossUsdgFees += fu;
+        grossUsdcFees += fu;
         uint256 pe = Math.mulDiv(fe, protocolShareBps, BPS);
         uint256 pu = Math.mulDiv(fu, protocolShareBps, BPS);
         if (pe != 0) equityToken.safeTransfer(feeRouter, pe);
@@ -301,8 +301,8 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
     }
 
     function _checkPool() private view {
-        uint256 fair = oracle.usdgValue(address(equityToken), equityUnit);
-        uint256 spot = position.spotUsdgValue(equityUnit);
+        uint256 fair = oracle.usdcValue(address(equityToken), equityUnit);
+        uint256 spot = position.spotUsdcValue(equityUnit);
         uint256 diff = spot > fair ? spot - fair : fair - spot;
         if (diff * BPS > fair * maxPoolDeviationBps) revert PoolDeviation(spot, fair);
     }
@@ -311,8 +311,8 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         private
         returns (uint256 amountOut)
     {
-        uint256 minOut = _fromUsdg(
-            tokenOut, Math.mulDiv(_toUsdg(tokenIn, amountIn), BPS - maxSwapLossBps, BPS)
+        uint256 minOut = _fromUsdc(
+            tokenOut, Math.mulDiv(_toUsdc(tokenIn, amountIn), BPS - maxSwapLossBps, BPS)
         );
         uint256 before = tokenOut.balanceOf(address(this));
         tokenIn.forceApprove(address(swapAdapter), amountIn);
@@ -322,12 +322,12 @@ contract Well is ERC4626, AccessControl, Pausable, ReentrancyGuard {
         if (amountOut < minOut) revert SwapLoss(amountOut, minOut);
     }
 
-    function _toUsdg(IERC20 token, uint256 amount) private view returns (uint256) {
-        return address(token) == asset() ? amount : oracle.usdgValue(address(token), amount);
+    function _toUsdc(IERC20 token, uint256 amount) private view returns (uint256) {
+        return address(token) == asset() ? amount : oracle.usdcValue(address(token), amount);
     }
 
-    function _fromUsdg(IERC20 token, uint256 usdgAmount) private view returns (uint256) {
-        return address(token) == asset() ? usdgAmount : oracle.fromUsdgValue(address(token), usdgAmount);
+    function _fromUsdc(IERC20 token, uint256 usdcAmount) private view returns (uint256) {
+        return address(token) == asset() ? usdcAmount : oracle.fromUsdcValue(address(token), usdcAmount);
     }
 
     function _decimalsOffset() internal pure override returns (uint8) {

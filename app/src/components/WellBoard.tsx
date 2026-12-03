@@ -3,13 +3,11 @@
 import Link from "next/link";
 import type { Address } from "viem";
 import { useBlockNumber } from "wagmi";
-import { catalog } from "@/generated/catalog";
+import { catalog } from "@/lib/catalog";
 import { useWellStats, useYieldRate } from "@/hooks/useWell";
 import { useDeployment } from "@/lib/deployment";
-import { fmtUsdg } from "@/lib/format";
+import { fmtUsdc } from "@/lib/format";
 import { Pill } from "./ui";
-
-type Ticker = keyof typeof catalog.equityTokens;
 
 /// The home page's live board: one row per Well with Held Value against its cap, trailing yield and status.
 export function WellBoard() {
@@ -17,17 +15,26 @@ export function WellBoard() {
   const { data: block } = useBlockNumber({ chainId, query: { enabled: Boolean(deployment), refetchInterval: 15_000 } });
   const rows = deployment
     ? Object.entries(deployment.wells).map(([t, w]) => ({ ticker: t, name: w.name, well: w.well as Address | undefined }))
-    : catalog.launchWells.map((t) => ({ ticker: t, name: catalog.equityTokens[t as Ticker].name, well: undefined }));
+    : catalog.launchWells.map((t) => ({ ticker: t, name: catalog.equityTokens[t]?.name ?? t, well: undefined }));
 
   return (
     <div className="board">
       <div className="board-head">
-        <span>{deployment ? "Live Wells" : "Launch Wells"}</span>
+        <span>{deployment ? "Live Wells" : "Wells"}</span>
         <span className="num">{block ? `block ${block.toLocaleString()}` : deployment ? "…" : "not live yet"}</span>
       </div>
       {rows.map((r) => (
         <BoardRow key={r.ticker} {...r} />
       ))}
+      {rows.length === 0 && (
+        <div className="board-empty">
+          <p className="board-empty-title">Launching on Elysium soon</p>
+          <p>
+            Wells open as stock tokens and their price feeds go live on Elysium. Each one will appear here with its Held
+            Value, cap and yield.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -54,7 +61,7 @@ function BoardRow({ ticker, name, well }: { ticker: string; name: string; well?:
       </div>
       <div>
         <div className="label">Held value</div>
-        <div className="v">{well ? fmtUsdg(s.heldValue, 0) : "—"}</div>
+        <div className="v">{well ? fmtUsdc(s.heldValue, 0) : "—"}</div>
         {well && (
           <div className="capbar" title={`${fill.toFixed(1)}% of cap`}>
             <div style={{ width: `${Math.min(fill, 100)}%` }} />

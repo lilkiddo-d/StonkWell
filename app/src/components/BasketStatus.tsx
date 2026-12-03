@@ -4,7 +4,7 @@ import { useReadContracts } from "wagmi";
 import { basketProgramAbi } from "@/generated/abis";
 import { explorerAddress } from "@/lib/chains";
 import { useDeployment } from "@/lib/deployment";
-import { fmtBps, fmtUsdg } from "@/lib/format";
+import { fmtBps, fmtUsdc } from "@/lib/format";
 import { Pill, Stat } from "./ui";
 
 export function BasketStatus() {
@@ -31,16 +31,16 @@ export function BasketStatus() {
         <div>
           <h2>Basket Program</h2>
           <p className="muted small">
-            One deposit spread across several Wells by a keeper, capped at a maximum share per Well. Exit in USDG from
-            the idle balance, or in kind as USDG plus Well shares.
+            One deposit spread across several Wells by a keeper, capped at a maximum share per Well. Exit in USDC from
+            the idle balance, or in kind as USDC plus Well shares.
           </p>
         </div>
         {!deployment ? <Pill tone="muted">Not deployed</Pill> : open ? <Pill tone="ok">Open</Pill> : <Pill tone="muted">Closed</Pill>}
       </div>
       {deployment && (
         <div className="strip" style={{ margin: "1rem 0" }}>
-          <Stat label="Held Value" value={fmtUsdg(r<bigint>(0), 0)} />
-          <Stat label="Cap" value={open ? fmtUsdg(cap, 0) : "Closed"} />
+          <Stat label="Held Value" value={fmtUsdc(r<bigint>(0), 0)} />
+          <Stat label="Cap" value={open ? fmtUsdc(cap, 0) : "Closed"} />
           <Stat label="Wells" value={wells ? String(wells.length) : "…"} />
           <Stat label="Max per Well" value={fmtBps(r<number>(3))} />
         </div>

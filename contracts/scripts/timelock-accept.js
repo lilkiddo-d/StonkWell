@@ -1,13 +1,13 @@
 // Prints the admin multisig's two timelock transactions that finish the ownership handoff after a live deploy:
 // schedule acceptOwnership() on the oracle, registry and swap adapter now, execute it once the delay has passed.
 // Also reports where the handoff stands. Read-only; sends nothing.
-// Usage: node scripts/timelock-accept.js [deployments/robinhood.json]
+// Usage: node scripts/timelock-accept.js [deployments/elysium.json]
 const fs = require("fs");
 const path = require("path");
 const { ethers } = require("ethers");
-const config = require("../config/robinhood.json");
+const config = require("../config/elysium.json");
 
-const RPC = process.env.ROBINHOOD_RPC_URL || config.network.rpcUrl;
+const RPC = process.env.ELYSIUM_RPC_URL || config.network.rpcUrl;
 const TIMELOCK_ABI = [
   "function scheduleBatch(address[] targets, uint256[] values, bytes[] payloads, bytes32 predecessor, bytes32 salt, uint256 delay)",
   "function executeBatch(address[] targets, uint256[] values, bytes[] payloads, bytes32 predecessor, bytes32 salt)",
@@ -54,7 +54,7 @@ async function handoff(provider, d) {
 }
 
 async function main() {
-  const file = path.resolve(process.argv[2] || path.join(__dirname, "..", "deployments", "robinhood.json"));
+  const file = path.resolve(process.argv[2] || path.join(__dirname, "..", "deployments", "elysium.json"));
   if (!fs.existsSync(file)) throw new Error(`No deployment file at ${file}. Deploy first.`);
   const d = JSON.parse(fs.readFileSync(file, "utf8"));
   const provider = new ethers.JsonRpcProvider(RPC, config.network.chainId, { staticNetwork: true });

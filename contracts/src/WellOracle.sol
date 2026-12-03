@@ -8,21 +8,21 @@ import {IWellOracle} from "./interfaces/IWellOracle.sol";
 import {AggregatorV3Interface} from "./interfaces/AggregatorV3Interface.sol";
 
 /// @title WellOracle
-/// @notice Chainlink pricing for Equity Tokens in USDG units. Each Equity Token feed quotes USD and is
-///         converted through the USDG / USD feed, so a USDG depeg is priced rather than ignored.
+/// @notice Price-feed pricing for Equity Tokens in USDC units, from AggregatorV3-compatible feeds. Each Equity Token feed quotes USD and is
+///         converted through the USDC / USD feed, so a USDC depeg is priced rather than ignored.
 ///         Owner should be the timelock.
 contract WellOracle is IWellOracle, Ownable2Step {
     /// @notice Release of the Stonkwell contracts this deployment was built from.
-    string public constant VERSION = "1.2.0";
+    string public constant VERSION = "2.0.0";
 
     uint256 public constant SEQUENCER_GRACE = 1 hours;
 
-    uint8 public immutable usdgDecimals;
-    AggregatorV3Interface public immutable usdgFeed;
-    uint32 public immutable usdgMaxAge;
-    uint256 private immutable usdgFeedUnit;
+    uint8 public immutable usdcDecimals;
+    AggregatorV3Interface public immutable usdcFeed;
+    uint32 public immutable usdcMaxAge;
+    uint256 private immutable usdcFeedUnit;
 
-    /// @notice Zero disables the check; Chainlink has not yet published one for Robinhood Chain.
+    /// @notice Zero disables the check; set it once a sequencer uptime feed is published for Elysium.
     AggregatorV3Interface public sequencerFeed;
 
     struct Feed {
@@ -42,24 +42,24 @@ contract WellOracle is IWellOracle, Ownable2Step {
     constructor(
         address owner_,
         AggregatorV3Interface sequencerFeed_,
-        AggregatorV3Interface usdgFeed_,
-        uint32 usdgMaxAge_,
-        uint8 usdgDecimals_
+        AggregatorV3Interface usdcFeed_,
+        uint32 usdcMaxAge_,
+        uint8 usdcDecimals_
     ) Ownable(owner_) {
-        if (address(usdgFeed_) == address(0) || usdgMaxAge_ == 0) revert InvalidFeed();
+        if (address(usdcFeed_) == address(0) || usdcMaxAge_ == 0) revert InvalidFeed();
         sequencerFeed = sequencerFeed_;
-        usdgFeed = usdgFeed_;
-        usdgMaxAge = usdgMaxAge_;
-        usdgFeedUnit = 10 ** usdgFeed_.decimals();
-        usdgDecimals = usdgDecimals_;
+        usdcFeed = usdcFeed_;
+        usdcMaxAge = usdcMaxAge_;
+        usdcFeedUnit = 10 ** usdcFeed_.decimals();
+        usdcDecimals = usdcDecimals_;
     }
 
-    /// @param maxAge Longest accepted gap since the last update. Robinhood equity feeds have a 24h
+    /// @param maxAge Longest accepted gap since the last update. Equity feeds typically have a 24h
     ///        heartbeat and stop during market closures, so this also decides when weekends go stale.
     function setFeed(address token, AggregatorV3Interface aggregator, uint32 maxAge) external onlyOwner {
         uint256 exponent = uint256(IERC20Metadata(token).decimals()) + aggregator.decimals();
-        if (maxAge == 0 || exponent < usdgDecimals) revert InvalidFeed();
-        feeds[token] = Feed(aggregator, maxAge, 10 ** (exponent - usdgDecimals));
+        if (maxAge == 0 || exponent < usdcDecimals) revert InvalidFeed();
+        feeds[token] = Feed(aggregator, maxAge, 10 ** (exponent - usdcDecimals));
         emit FeedSet(token, address(aggregator), maxAge);
     }
 
@@ -72,19 +72,19 @@ contract WellOracle is IWellOracle, Ownable2Step {
         (fresh,) = _read(token);
     }
 
-    function usdgValue(address token, uint256 amount) external view returns (uint256) {
+    function usdcValue(address token, uint256 amount) external view returns (uint256) {
         (bool fresh, uint256 price) = _read(token);
         if (!fresh) revert Unpriced(token);
         return Math.mulDiv(amount, price, feeds[token].scale);
     }
 
-    function fromUsdgValue(address token, uint256 usdgAmount) external view returns (uint256) {
+    function fromUsdcValue(address token, uint256 usdcAmount) external view returns (uint256) {
         (bool fresh, uint256 price) = _read(token);
         if (!fresh) revert Unpriced(token);
-        return Math.mulDiv(usdgAmount, feeds[token].scale, price);
+        return Math.mulDiv(usdcAmount, feeds[token].scale, price);
     }
 
-    /// @dev `price` is the Equity Token price in USDG, at the Equity Token feed's decimals.
+    /// @dev `price` is the Equity Token price in USDC, at the Equity Token feed's decimals.
     function _read(address token) private view returns (bool fresh, uint256 price) {
         Feed memory f = feeds[token];
         if (address(f.aggregator) == address(0) || !_sequencerUp() || _corporateActionPending(token)) {
@@ -92,9 +92,9 @@ contract WellOracle is IWellOracle, Ownable2Step {
         }
         (bool ok, uint256 usd) = _latest(f.aggregator, f.maxAge);
         if (!ok) return (false, 0);
-        (bool usdgOk, uint256 usdgUsd) = _latest(usdgFeed, usdgMaxAge);
-        if (!usdgOk) return (false, 0);
-        return (true, Math.mulDiv(usd, usdgFeedUnit, usdgUsd));
+        (bool usdcOk, uint256 usdcUsd) = _latest(usdcFeed, usdcMaxAge);
+        if (!usdcOk) return (false, 0);
+        return (true, Math.mulDiv(usd, usdcFeedUnit, usdcUsd));
     }
 
     function _latest(AggregatorV3Interface feed, uint32 maxAge) private view returns (bool, uint256) {
@@ -118,7 +118,7 @@ contract WellOracle is IWellOracle, Ownable2Step {
         }
     }
 
-    /// @dev Robinhood Stock Tokens expose `oraclePaused()` while a split or dividend multiplier is
+    /// @dev Some stock tokens expose `oraclePaused()` while a split or dividend multiplier is
     ///      being applied; prices are unreliable until it clears. Tokens without it are unaffected.
     function _corporateActionPending(address token) private view returns (bool) {
         (bool ok, bytes memory data) = token.staticcall(abi.encodeWithSignature("oraclePaused()"));

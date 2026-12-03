@@ -3,7 +3,7 @@ import { BasketStatus } from "@/components/BasketStatus";
 const PLANNED = [
   {
     name: "Loop Program",
-    body: "Sinks USDG into a Well, pledges the shares on the matching Credit Line, borrows and sinks again, up to a governance-set target LTV well below liquidation. It unwinds automatically when health drops or the price feed closes.",
+    body: "Sinks USDC into a Well, pledges the shares on the matching Credit Line, borrows and sinks again, up to a governance-set target LTV well below liquidation. It unwinds automatically when health drops or the price feed closes.",
   },
   {
     name: "Steady Range Program",
@@ -11,7 +11,7 @@ const PLANNED = [
   },
   {
     name: "Market-Hours Program",
-    body: "Pulls liquidity into USDG ahead of weekend and holiday closures, when Chainlink feeds pause, and redeploys once feeds are live again.",
+    body: "Pulls liquidity into USDC ahead of weekend and holiday closures, when stock price feeds pause, and redeploys once feeds are live again.",
   },
 ];
 

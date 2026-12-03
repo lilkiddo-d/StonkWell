@@ -1,13 +1,13 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, EQ, baseFixture } = require("./fixtures");
+const { USDC, EQ, baseFixture } = require("./fixtures");
 
 describe("DrawdownRetire (extra coverage)", function () {
   async function funded() {
     const ctx = await baseFixture();
-    await ctx.usdg.mint(ctx.drawdown, USDG(10_000));
-    await ctx.drawdown.connect(ctx.admin).setInputLimit(ctx.usdg, USDG(1_000));
+    await ctx.usdc.mint(ctx.drawdown, USDC(10_000));
+    await ctx.drawdown.connect(ctx.admin).setInputLimit(ctx.usdc, USDC(1_000));
     return ctx;
   }
 
@@ -74,7 +74,7 @@ describe("DrawdownRetire (extra coverage)", function () {
     it("rejects a zero amount and a token with no limit", async function () {
       const ctx = await loadFixture(funded);
       const d = ctx.drawdown;
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, 0, 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, 0, 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
       const other = await ethers.deployContract("MockERC20", ["Other", "OTH", 18]);
       await other.mint(d, EQ(1));
       await expect(d.connect(ctx.keeper).drawdown(other, 1, 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
@@ -83,21 +83,21 @@ describe("DrawdownRetire (extra coverage)", function () {
     it("accepts exactly the per-run limit and tracks spend per token", async function () {
       const ctx = await loadFixture(funded);
       const d = ctx.drawdown;
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(1_000), EQ(100_000), "0x"))
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(1_000), EQ(100_000), "0x"))
         .to.emit(d, "Drawdown")
-        .withArgs(ctx.usdg.target, USDG(1_000), EQ(100_000))
+        .withArgs(ctx.usdc.target, USDC(1_000), EQ(100_000))
         .and.to.emit(d, "Retired")
         .withArgs(EQ(100_000), EQ(100_000));
-      expect(await d.totalSpent(ctx.usdg)).to.equal(USDG(1_000));
-      expect(await ctx.usdg.allowance(d, ctx.swap)).to.equal(0);
+      expect(await d.totalSpent(ctx.usdc)).to.equal(USDC(1_000));
+      expect(await ctx.usdc.allowance(d, ctx.swap)).to.equal(0);
       expect(await d.lastDrawdown()).to.equal(await time.latest());
     });
 
     it("reverts when the adapter cannot meet minWellOut", async function () {
       const ctx = await loadFixture(funded);
       const d = ctx.drawdown;
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(100), EQ(10_000) + 1n, "0x")).to.be.reverted;
-      expect(await d.totalSpent(ctx.usdg)).to.equal(0);
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(100), EQ(10_000) + 1n, "0x")).to.be.reverted;
+      expect(await d.totalSpent(ctx.usdc)).to.equal(0);
       expect(await d.lastDrawdown()).to.equal(0);
     });
 
@@ -105,10 +105,10 @@ describe("DrawdownRetire (extra coverage)", function () {
       const ctx = await loadFixture(funded);
       const d = ctx.drawdown;
       for (const s of [ctx.guardian, ctx.keeper, ctx.alice]) {
-        await expect(d.connect(s).setInputLimit(ctx.usdg, 1)).to.be.revertedWithCustomError(d, "AccessControlUnauthorizedAccount");
+        await expect(d.connect(s).setInputLimit(ctx.usdc, 1)).to.be.revertedWithCustomError(d, "AccessControlUnauthorizedAccount");
       }
-      await expect(d.connect(ctx.admin).setInputLimit(ctx.usdg, 0)).to.emit(d, "InputLimitSet").withArgs(ctx.usdg.target, 0);
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, 1, 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
+      await expect(d.connect(ctx.admin).setInputLimit(ctx.usdc, 0)).to.emit(d, "InputLimitSet").withArgs(ctx.usdc.target, 0);
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, 1, 1, "0x")).to.be.revertedWithCustomError(d, "OverLimit");
     });
   });
 
@@ -116,13 +116,13 @@ describe("DrawdownRetire (extra coverage)", function () {
     it("allows the next run exactly at lastDrawdown + minInterval, not a second earlier", async function () {
       const ctx = await loadFixture(funded);
       const d = ctx.drawdown;
-      await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 1, "0x");
+      await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 1, "0x");
       const last = Number(await d.lastDrawdown());
       await time.setNextBlockTimestamp(last + 3599);
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 1, "0x")).to.be.revertedWithCustomError(d, "TooSoon");
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 1, "0x")).to.be.revertedWithCustomError(d, "TooSoon");
       await time.setNextBlockTimestamp(last + 3600);
-      await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 1, "0x");
-      expect(await d.totalSpent(ctx.usdg)).to.equal(USDG(20));
+      await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 1, "0x");
+      expect(await d.totalSpent(ctx.usdc)).to.equal(USDC(20));
     });
 
     it("setMinInterval is admin-only; zero allows back-to-back runs", async function () {
@@ -132,12 +132,12 @@ describe("DrawdownRetire (extra coverage)", function () {
       await expect(d.connect(ctx.keeper).setMinInterval(0)).to.be.revertedWithCustomError(d, "AccessControlUnauthorizedAccount");
       await expect(d.connect(ctx.admin).setMinInterval(0)).to.emit(d, "MinIntervalSet").withArgs(0);
       expect(await d.minInterval()).to.equal(0);
-      await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 1, "0x");
-      await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 1, "0x");
-      expect(await d.totalSpent(ctx.usdg)).to.equal(USDG(20));
+      await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 1, "0x");
+      await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 1, "0x");
+      expect(await d.totalSpent(ctx.usdc)).to.equal(USDC(20));
 
       await d.connect(ctx.admin).setMinInterval(86_400);
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(10), 1, "0x")).to.be.revertedWithCustomError(d, "TooSoon");
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(10), 1, "0x")).to.be.revertedWithCustomError(d, "TooSoon");
     });
   });
 
@@ -169,9 +169,9 @@ describe("DrawdownRetire (extra coverage)", function () {
       const d = ctx.drawdown;
       await ctx.wellToken.connect(ctx.admin).transfer(d, EQ(7));
       const supply = await ctx.wellToken.totalSupply();
-      await expect(d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(1), EQ(100), "0x"))
+      await expect(d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(1), EQ(100), "0x"))
         .to.emit(d, "Drawdown")
-        .withArgs(ctx.usdg.target, USDG(1), EQ(100))
+        .withArgs(ctx.usdc.target, USDC(1), EQ(100))
         .and.to.emit(d, "Retired")
         .withArgs(EQ(107), EQ(107));
       expect(supply - (await ctx.wellToken.totalSupply())).to.equal(EQ(107));
@@ -192,7 +192,7 @@ describe("DrawdownRetire (extra coverage)", function () {
       await d.retireHeld();
       await ctx.wellToken.connect(ctx.admin).transfer(d, EQ(2));
       await expect(d.retireHeld()).to.emit(d, "Retired").withArgs(EQ(2), EQ(3));
-      await d.connect(ctx.keeper).drawdown(ctx.usdg, USDG(1), 1, "0x");
+      await d.connect(ctx.keeper).drawdown(ctx.usdc, USDC(1), 1, "0x");
       expect(await d.totalRetired()).to.equal(EQ(103));
     });
   });

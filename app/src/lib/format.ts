@@ -1,12 +1,12 @@
 import { formatUnits, parseUnits } from "viem";
 
-export const USDG_DECIMALS = 6;
+export const USDC_DECIMALS = 6;
 export const WELL_SHARE_DECIMALS = 12;
 export const WAD = 10n ** 18n;
 
-export function fmtUsdg(value: bigint | undefined, digits = 2): string {
+export function fmtUsdc(value: bigint | undefined, digits = 2): string {
   if (value === undefined) return "…";
-  const n = Number(formatUnits(value, USDG_DECIMALS));
+  const n = Number(formatUnits(value, USDC_DECIMALS));
   return `$${n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 

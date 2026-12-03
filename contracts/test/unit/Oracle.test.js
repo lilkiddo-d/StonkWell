@@ -1,14 +1,14 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
-const { USDG, EQ, FEED, baseFixture } = require("./fixtures");
+const { USDC, EQ, FEED, baseFixture } = require("./fixtures");
 
 describe("WellOracle", function () {
-  it("converts Equity Token amounts to USDG across decimals", async function () {
+  it("converts Equity Token amounts to USDC across decimals", async function () {
     const ctx = await loadFixture(baseFixture);
     const token = ctx.amd.equity;
-    expect(await ctx.oracle.usdgValue(token, EQ(2))).to.equal(USDG(300));
-    expect(await ctx.oracle.fromUsdgValue(token, USDG(300))).to.equal(EQ(2));
+    expect(await ctx.oracle.usdcValue(token, EQ(2))).to.equal(USDC(300));
+    expect(await ctx.oracle.fromUsdcValue(token, USDC(300))).to.equal(EQ(2));
   });
 
   it("treats a stale feed, a non-positive answer and an unknown token as unpriced", async function () {
@@ -20,8 +20,8 @@ describe("WellOracle", function () {
     expect(await ctx.oracle.isFresh(token)).to.equal(true);
     await time.increase(3601);
     expect(await ctx.oracle.isFresh(token)).to.equal(false);
-    await expect(ctx.oracle.usdgValue(token, EQ(1))).to.be.revertedWithCustomError(ctx.oracle, "Unpriced");
-    expect(await ctx.oracle.isFresh(ctx.usdg)).to.equal(false);
+    await expect(ctx.oracle.usdcValue(token, EQ(1))).to.be.revertedWithCustomError(ctx.oracle, "Unpriced");
+    expect(await ctx.oracle.isFresh(ctx.usdc)).to.equal(false);
   });
 
   it("goes unpriced while the sequencer is down and during its grace period", async function () {
@@ -37,10 +37,10 @@ describe("WellOracle", function () {
     expect(await ctx.oracle.isFresh(token)).to.equal(true);
   });
 
-  it("prices through USDG / USD, so a depeg raises the USDG value", async function () {
+  it("prices through USDC / USD, so a depeg raises the USDC value", async function () {
     const ctx = await loadFixture(baseFixture);
-    await ctx.usdgFeed.setAnswer(FEED(0.98));
-    expect(await ctx.oracle.usdgValue(ctx.amd.equity, EQ(1))).to.equal(153061224n);
+    await ctx.usdcFeed.setAnswer(FEED(0.98));
+    expect(await ctx.oracle.usdcValue(ctx.amd.equity, EQ(1))).to.equal(153061224n);
   });
 
   it("goes unpriced while a corporate action is pending on the Equity Token", async function () {

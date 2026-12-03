@@ -8,7 +8,7 @@
     "test": "hardhat test",
     "export-abis": "node scripts/export-abis.js",
     "deploy:local": "hardhat run scripts/deploy.js",
-    "deploy:robinhood": "hardhat run scripts/deploy.js --network robinhood"
+    "deploy:elysium": "hardhat run scripts/deploy.js --network elysium"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
