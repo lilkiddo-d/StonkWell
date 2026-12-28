@@ -61,12 +61,12 @@ export function WellTokenDetails() {
       {deployment && pending && (
         <>
           <p className="small" style={{ marginTop: "0.9rem" }}>
-            $WELL launches on Pons shortly. Protocol fees earned before then wait in the burn contract, which has no
+            $WELL launches shortly. Protocol fees earned before then wait in the burn contract, which has no
             withdrawal function, and are spent on $WELL once it is live.
           </p>
           <div className="kv"><span>Waiting to be spent</span><span>{fmtUsdg(queue.usdg)}</span></div>
           <div className="hero-cta">
-            <a className="btn btn-ember" href={tradeUrl()} target="_blank" rel="noreferrer">Pons launchpad ↗</a>
+            <a className="btn btn-ember" href={tradeUrl()} target="_blank" rel="noreferrer">Uniswap on Ink ↗</a>
           </div>
         </>
       )}
@@ -89,7 +89,7 @@ export function WellTokenDetails() {
             </span>
           </div>
           <div className="hero-cta">
-            <a className="btn btn-ember" href={tradeUrl(token)} target="_blank" rel="noreferrer">Trade on Pons ↗</a>
+            <a className="btn btn-ember" href={tradeUrl(token)} target="_blank" rel="noreferrer">Trade on Uniswap ↗</a>
             <button className="btn" onClick={copy}>{copied ? "Copied" : "Copy address"}</button>
             {isConnected && (
               <button

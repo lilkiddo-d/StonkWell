@@ -1,13 +1,13 @@
-// Registers the $WELL / ETH Pons pool on the swap adapter once $WELL has graduated on Pons, which is what
+// Registers the $WELL / ETH pool (config wellPool) on the swap adapter once it is live, which is what
 // lets DrawdownRetire buy and burn $WELL. Checks the pool is live first. Read-only; sends nothing.
 // Before the timelock owns the adapter it prints one direct transaction for the deployer; after, the
-// admin multisig's schedule/execute pair. Usage: node scripts/register-well-pool.js [deployments/robinhood.json]
+// admin multisig's schedule/execute pair. Usage: node scripts/register-well-pool.js [deployments/ink.json]
 const fs = require("fs");
 const path = require("path");
 const { ethers } = require("ethers");
-const config = require("../config/robinhood.json");
+const config = require("../config/ink.json");
 
-const RPC = process.env.ROBINHOOD_RPC_URL || config.network.rpcUrl;
+const RPC = process.env.INK_RPC_URL || config.network.rpcUrl;
 const POOLS_SLOT = 6n;
 const ADAPTER_ABI = [
   "function setPool((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) key)",
@@ -27,7 +27,7 @@ const TIMELOCK_ABI = [
 async function plan(provider, d) {
   const adapter = new ethers.Contract(d.swapAdapter, ADAPTER_ABI, provider);
   const pm = new ethers.Contract(config.uniswap.poolManager, ["function extsload(bytes32) view returns (bytes32)"], provider);
-  const key = { currency0: ethers.ZeroAddress, currency1: d.wellToken, fee: config.pons.poolFee, tickSpacing: config.pons.poolTickSpacing, hooks: config.pons.hook };
+  const key = { currency0: ethers.ZeroAddress, currency1: d.wellToken, fee: config.wellPool.fee, tickSpacing: config.wellPool.tickSpacing, hooks: config.wellPool.hook ?? ethers.ZeroAddress };
   const id = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["address", "address", "uint24", "int24", "address"], [key.currency0, key.currency1, key.fee, key.tickSpacing, key.hooks]));
   const slot = ethers.keccak256(ethers.concat([id, ethers.toBeHex(POOLS_SLOT, 32)]));
   const sqrtP = BigInt(await pm.extsload(slot)) & ((1n << 160n) - 1n);
@@ -36,7 +36,7 @@ async function plan(provider, d) {
   const base = { id, key, wellPerEth: raw * raw, liquidity };
   if (sqrtP === 0n) return { status: "not-initialized", ...base };
   if (liquidity === 0n) return { status: "no-liquidity", ...base };
-  if (!(await adapter.hookAllowed(config.pons.hook))) return { status: "hook-not-allowed", ...base };
+  if (config.wellPool.hook && !(await adapter.hookAllowed(config.wellPool.hook))) return { status: "hook-not-allowed", ...base };
   const [, exists] = await adapter.poolFor(ethers.ZeroAddress, d.wellToken);
   if (exists) return { status: "registered", ...base };
 
@@ -59,19 +59,19 @@ async function plan(provider, d) {
 }
 
 async function main() {
-  const file = path.resolve(process.argv[2] || path.join(__dirname, "..", "deployments", "robinhood.json"));
+  const file = path.resolve(process.argv[2] || path.join(__dirname, "..", "deployments", "ink.json"));
   if (!fs.existsSync(file)) throw new Error(`No deployment file at ${file}. Deploy first.`);
   const d = JSON.parse(fs.readFileSync(file, "utf8"));
   const provider = new ethers.JsonRpcProvider(RPC, config.network.chainId, { staticNetwork: true });
   const p = await plan(provider, d);
-  console.log(`$WELL ${d.wellToken}\nPons pool ${p.id}`);
+  console.log(`$WELL ${d.wellToken}\n$WELL / ETH pool ${p.id}`);
   switch (p.status) {
     case "not-initialized":
-      throw new Error("The $WELL / ETH Pons pool is not initialized yet: $WELL has not graduated. Run this again after graduation.");
+      throw new Error("The $WELL / ETH pool is not initialized yet. Create it with the fee and tick spacing in config wellPool, then run this again.");
     case "no-liquidity":
-      throw new Error("The Pons pool exists but has no liquidity yet. Run this again once graduation finishes.");
+      throw new Error("The $WELL / ETH pool exists but has no liquidity yet. Add some, then run this again.");
     case "hook-not-allowed":
-      throw new Error(`The adapter does not allow the Pons hook ${config.pons.hook}; allow it first (deploy.js does this on live deploys).`);
+      throw new Error(`The adapter does not allow the hook ${config.wellPool.hook}; allow it first (deploy.js does this on live deploys).`);
   }
   console.log(`  live: ${p.wellPerEth.toFixed(0)} WELL per ETH, liquidity ${p.liquidity}`);
   if (p.status === "registered") return console.log("Already registered on the adapter. Nothing to do.");

@@ -118,7 +118,7 @@ async function runDrawdown(ctx) {
     } catch (e) {
       const why = reason(e);
       const hint = path && path.includes(ethers.ZeroAddress)
-        ? "route uses native ETH; the swap adapter must support native ETH hops and the hooked Pons $WELL pool first"
+        ? "route uses native ETH; the swap adapter must support native ETH hops and the $WELL pool first"
         : undefined;
       tlog.warn("quote failed, skipping this token", { amountIn: c.amount, path: pathText, reason: why, hint });
       continue;

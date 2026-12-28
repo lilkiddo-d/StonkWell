@@ -23,10 +23,10 @@ export function FeeSplit() {
           <div>
             <div className="label">$WELL buy-and-burn</div>
             <div className="burn-big">{deployment ? `${fmtUsdg(queue.usdg)} waiting` : "Starts at launch"}</div>
-            <p>Collected fees are spent on $WELL and burned once its pool opens on Pons.</p>
+            <p>Collected fees are spent on $WELL and burned once its pool opens on Uniswap.</p>
           </div>
           <a className="btn btn-ember" href={tradeUrl(token)} target="_blank" rel="noreferrer">
-            {pending ? "$WELL launching on Pons ↗" : "Trade $WELL on Pons ↗"}
+            {pending ? "$WELL launching soon ↗" : "Trade $WELL on Uniswap ↗"}
           </a>
         </div>
       </div>

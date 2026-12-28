@@ -1,15 +1,15 @@
 // Deploys Stonkwell.
 //   Local demo (mocks, seeded):  npx hardhat run scripts/deploy.js
-//   Robinhood Chain:             npx hardhat run scripts/deploy.js --network robinhood
+//   Ink:                         npx hardhat run scripts/deploy.js --network ink
 // Live deploys read roles from env: ADMIN_MULTISIG, GUARDIAN_MULTISIG, KEEPER_ADDRESS, TREASURY_MULTISIG.
 const fs = require("fs");
 const path = require("path");
 const { ethers, network } = require("hardhat");
-const config = require("../config/robinhood.json");
+const config = require("../config/ink.json");
 
 // DEPLOY_LIVE=1 runs the live path on a mainnet fork (FORK=1) as a dry run.
-const LIVE = network.name === "robinhood" || process.env.DEPLOY_LIVE === "1";
-const REAL_ROLES = network.name === "robinhood";
+const LIVE = network.name === "ink" || process.env.DEPLOY_LIVE === "1";
+const REAL_ROLES = network.name === "ink";
 const usdgUnits = (n) => ethers.parseUnits(String(n), 6);
 const wad = (n) => ethers.parseEther(String(n));
 
@@ -42,7 +42,7 @@ async function main() {
   const env = LIVE ? liveEnv() : await localEnv(deployer);
   out.usdg = env.usdg;
 
-  // A live deploy can go out before $WELL exists (launching on Pons after the protocol is live): DrawdownRetire
+  // A live deploy can go out before $WELL exists (launching it after the protocol is live): DrawdownRetire
   // then starts without a token and the deployer sets it once with scripts/set-well-token.js. The local demo
   // always mints its own $WELL.
   const pendingWell = LIVE && !process.env.WELL_TOKEN_ADDRESS;
@@ -53,7 +53,7 @@ async function main() {
       : await deploy("WellToken", [roles.treasury, wad(config.launch.wellTokenSupply)]);
   out.wellToken = wellToken ? await wellToken.getAddress() : null;
   out.wellTokenSetter = pendingWell ? deployer.address : null;
-  if (pendingWell) console.log(`  ${"WellToken".padEnd(18)} not yet: set it after the Pons launch with scripts/set-well-token.js`);
+  if (pendingWell) console.log(`  ${"WellToken".padEnd(18)} not yet: set it after the $WELL launch with scripts/set-well-token.js`);
 
   const oracle = await deploy("WellOracle", [
     deployer.address,
@@ -69,13 +69,13 @@ async function main() {
     : env.swap;
   out.swapAdapter = await swap.getAddress();
   if (LIVE) {
-    // Buy-and-burn route: fee token → USDG → native ETH → $WELL. The $WELL / ETH pool is a Pons launchpad pool
-    // (hooked), registered after $WELL graduates with scripts/register-well-pool.js; the hook and the hookless
+    // Buy-and-burn route: fee token → USDG → native ETH → $WELL. The $WELL / ETH pool is
+    // registered once it exists with scripts/register-well-pool.js; its hook (if any) and the hookless
     // ETH / USDG leg are set now while the deployer still owns the adapter.
-    await (await swap.setHookAllowed(config.pons.hook, true)).wait();
+    if (config.wellPool.hook) await (await swap.setHookAllowed(config.wellPool.hook, true)).wait();
     const eth = config.uniswap.ethUsdgPool;
     await (await swap.setPool({ currency0: ethers.ZeroAddress, currency1: env.usdg, fee: eth.fee, tickSpacing: eth.tickSpacing, hooks: ethers.ZeroAddress })).wait();
-    console.log(`  Pons hook allowed, ETH/USDG ${eth.fee}/${eth.tickSpacing} pool registered`);
+    console.log(`  ETH/USDG ${eth.fee}/${eth.tickSpacing} pool registered`);
   }
 
   const drawdown = await deploy("DrawdownRetire", [
@@ -88,7 +88,7 @@ async function main() {
     pendingWell ? deployer.address : ethers.ZeroAddress,
   ]);
   out.drawdownRetire = await drawdown.getAddress();
-  // Small per-run buys: a fresh Pons pool holds a few ETH, so large buys move its price a lot.
+  // Small per-run buys: a fresh $WELL pool holds a few ETH, so large buys move its price a lot.
   await (await drawdown.setInputLimit(env.usdg, usdgUnits(config.launch.drawdownMaxUsdgPerRun))).wait();
 
   const feeRouter = await deploy("FeeRouter", [out.timelock, drawdown]);
@@ -224,7 +224,7 @@ function poolKey(equity, usdg, fee, tickSpacing) {
 }
 
 function liveEnv() {
-  const pools = require("../config/robinhood.pools.json");
+  const pools = require("../config/ink.pools.json");
   const equity = {};
   for (const [ticker, t] of Object.entries(config.equityTokens)) {
     const p = pools[ticker] && pools[ticker].pool;
@@ -244,7 +244,7 @@ function liveEnv() {
   };
 }
 
-const DEMO_PRICES = { TSLA: 378.34, NVDA: 224.41, AAPL: 336.31, PLTR: 191.53, META: 778.25, GOOGL: 342.66, SPY: 766.89 };
+const DEMO_PRICES = { NVDA: 137.06, SPY: 743.8, QQQ: 676.78 };
 
 async function localEnv(deployer) {
   console.log("Local demo: deploying mock USDG, Equity Tokens, feeds and swap venue");

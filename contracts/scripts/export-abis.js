@@ -29,7 +29,7 @@ fs.writeFileSync(path.join(OUT_DIR, "abis.ts"), abis);
 const deployments = {};
 const dir = path.join(__dirname, "..", "deployments");
 if (fs.existsSync(dir)) {
-  for (const f of fs.readdirSync(dir).filter((f) => f === "robinhood.json" || f === "localhost.json")) {
+  for (const f of fs.readdirSync(dir).filter((f) => f === "ink.json" || f === "localhost.json")) {
     const d = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
     if (d.network === "hardhat") continue;
     deployments[d.chainId] = d;
@@ -54,7 +54,7 @@ fs.writeFileSync(
   [key: string]: unknown;
 };\n`
 );
-const config = require("../config/robinhood.json");
+const config = require("../config/ink.json");
 const catalog = {
   chainId: config.network.chainId,
   usdg: config.tokens.usdg.address,

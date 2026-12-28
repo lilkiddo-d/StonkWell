@@ -7,7 +7,7 @@ import { drawdownRetireAbi, wellOracleAbi, wellPositionV4Abi } from "@/generated
 import { useDeployment } from "@/lib/deployment";
 
 /// $WELL's address. A deployment made before the token launched records none; the token is then read from
-/// DrawdownRetire, where it is set once after the Pons launch. `pending` is true until that happens.
+/// DrawdownRetire, where it is set once after the $WELL launch. `pending` is true until that happens.
 export function useWellToken(): { token: Address | undefined; pending: boolean } {
   const { deployment, chainId } = useDeployment();
   const fixed = deployment?.wellToken ?? undefined;

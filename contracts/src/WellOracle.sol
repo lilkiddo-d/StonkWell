@@ -22,7 +22,7 @@ contract WellOracle is IWellOracle, Ownable2Step {
     uint32 public immutable usdgMaxAge;
     uint256 private immutable usdgFeedUnit;
 
-    /// @notice Zero disables the check; Chainlink has not yet published one for Robinhood Chain.
+    /// @notice Zero disables the check.
     AggregatorV3Interface public sequencerFeed;
 
     struct Feed {
@@ -54,7 +54,7 @@ contract WellOracle is IWellOracle, Ownable2Step {
         usdgDecimals = usdgDecimals_;
     }
 
-    /// @param maxAge Longest accepted gap since the last update. Robinhood equity feeds have a 24h
+    /// @param maxAge Longest accepted gap since the last update. Ink's equity feeds have a 1h
     ///        heartbeat and stop during market closures, so this also decides when weekends go stale.
     function setFeed(address token, AggregatorV3Interface aggregator, uint32 maxAge) external onlyOwner {
         uint256 exponent = uint256(IERC20Metadata(token).decimals()) + aggregator.decimals();
@@ -118,7 +118,7 @@ contract WellOracle is IWellOracle, Ownable2Step {
         }
     }
 
-    /// @dev Robinhood Stock Tokens expose `oraclePaused()` while a split or dividend multiplier is
+    /// @dev Some stock tokens expose `oraclePaused()` while a split or dividend multiplier is
     ///      being applied; prices are unreliable until it clears. Tokens without it are unaffected.
     function _corporateActionPending(address token) private view returns (bool) {
         (bool ok, bytes memory data) = token.staticcall(abi.encodeWithSignature("oraclePaused()"));

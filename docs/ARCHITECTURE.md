@@ -1,6 +1,8 @@
 # Stonkwell architecture: TickerSpring mapped contract by contract
 
-Stonkwell provides the same product as TickerSpring: managed Equity Token / USDG liquidity, fee compounding, borrowing against positions, and a protocol share that reduces the token supply. It is original code. TickerSpring's MIT-licensed files were read as a design reference only, and nothing was copied. TickerSpring figures come from Robinhood Chain (chainId 4663) as of September 2026; see `research/`.
+> **Historical.** Written in September 2026 for the previous deployment on another chain. Addresses, pools, feeds and the launchpad hook below do not apply to Ink; the current ones are in `contracts/config/ink.json`. This needs a fresh review before an Ink launch.
+
+Stonkwell provides the same product as TickerSpring: managed Equity Token / USDG liquidity, fee compounding, borrowing against positions, and a protocol share that reduces the token supply. It is original code. TickerSpring's MIT-licensed files were read as a design reference only, and nothing was copied. TickerSpring figures come from Robinhood Chain (chainId 4663) as of September 2026.
 
 ## Contract map
 

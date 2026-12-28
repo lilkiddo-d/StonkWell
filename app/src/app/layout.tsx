@@ -12,7 +12,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", displ
 export const metadata: Metadata = {
   title: "Stonkwell: earn the fees on tokenized stock trading",
   description:
-    "Deposit USDG into a Well. Stonkwell provides liquidity for tokenized stocks on Robinhood Chain, pays 70% of trading fees to depositors, and burns $WELL with the rest.",
+    "Deposit USDG into a Well. Stonkwell provides liquidity for tokenized stocks on Ink, pays 70% of trading fees to depositors, and burns $WELL with the rest.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -23,8 +23,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Header />
           <main>{children}</main>
           <footer className="footer">
-            <span>Stonkwell. Independent software, not affiliated with Robinhood, Uniswap or any issuer.</span>
-            <span className="num">Robinhood Chain · Uniswap v4 · Chainlink</span>
+            <span>Stonkwell. Independent software, not affiliated with Ink, Uniswap or any issuer.</span>
+            <span className="num">Ink · Uniswap v4 · Chainlink</span>
           </footer>
         </Providers>
       </body>

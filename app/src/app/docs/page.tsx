@@ -32,7 +32,7 @@ export default function DocsPage() {
 
         <Section id="overview" title="Overview">
           <p>
-            Stonkwell runs managed liquidity for Equity Tokens on Robinhood Chain. Each <strong>Well</strong> holds one
+            Stonkwell runs managed liquidity for Equity Tokens on Ink. Each <strong>Well</strong> holds one
             Equity Token / USDG position on Uniswap v4. You sink USDG, the Well earns swap fees from traders, and 70% of
             those fees compound back into the Well. The other 30% is spent buying $WELL and burning it.
           </p>
@@ -70,7 +70,7 @@ export default function DocsPage() {
           </p>
           <ul>
             <li>Collateral is valued at the Chainlink price. Pool prices never affect it.</li>
-            <li>The META Credit Line launches with a 40% max LTV, a 55% liquidation threshold, a 6% liquidation bonus and a 50% close factor.</li>
+            <li>The SPY Credit Line launches with a 40% max LTV, a 55% liquidation threshold, a 6% liquidation bonus and a 50% close factor.</li>
             <li>A single Credit Line may hold at most 30% of a Well&apos;s shares as collateral.</li>
             <li>Borrowing and liquidation need a fresh price. Repaying is always possible.</li>
             <li>Rates follow a kinked curve: 2% base, rising to 8% at 80% utilization, then steeply above that.</li>
@@ -101,7 +101,7 @@ export default function DocsPage() {
         <Section id="glossary" title="Glossary">
           <dl className="glossary">
             <dt>Well</dt><dd>A managed Equity Token / USDG liquidity vault, for example the AMD Well.</dd>
-            <dt>Equity Token</dt><dd>A tokenized debt security on Robinhood Chain that tracks a stock or ETF.</dd>
+            <dt>Equity Token</dt><dd>A tokenized debt security on Ink that tracks a stock or ETF.</dd>
             <dt>Sinking into a Well</dt><dd>Depositing USDG into a Well.</dd>
             <dt>Held Value</dt><dd>The total USDG value of a Well&apos;s assets at the oracle price.</dd>
             <dt>Yield Rate</dt><dd>Recent fee income to Well holders, annualized. Historical, not a forecast.</dd>

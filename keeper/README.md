@@ -31,8 +31,8 @@ cd ../keeper && npm install
 |---|---|---|
 | `KEEPER_PRIVATE_KEY` | none | Keeper wallet key (hex, with or without `0x`). Only read from the environment, never logged. Required when `DRY_RUN=0`. |
 | `DRY_RUN` | dry run | **Only `DRY_RUN=0` sends transactions.** Anything else simulates every call and logs what it would send. |
-| `RPC_URL` | `https://rpc.mainnet.chain.robinhood.com` | JSON-RPC endpoint. |
-| `KEEPER_NETWORK` | `robinhood` | Picks `contracts/deployments/<name>.json`. |
+| `RPC_URL` | `https://rpc-gel.inkonchain.com` | JSON-RPC endpoint. |
+| `KEEPER_NETWORK` | `ink` | Picks `contracts/deployments/<name>.json`. |
 | `KEEPER_ADDRESS` | `roles.keeper` from the deployment | Address to simulate from in a dry run without a key. |
 | `KEEPER_CONFIG` | none | JSON file deep-merged over `config.json`. |
 | `LOOP_INTERVAL_SECONDS` | `loopIntervalSeconds` in config | Seconds between cycles. |
@@ -138,7 +138,7 @@ Checks the router's balance of USDG and every Well's Equity Token and calls `rou
 - Candidates: every fee token DrawdownRetire holds with a non-zero `maxInputPerRun`, sized `min(balance, maxInputPerRun)`, largest oracle value first. A held token with no input limit is logged as a governance to-do.
 - Quote: `drawdown.staticCall(token, amount, 1, route)` from the keeper returns the $WELL the real swap delivers; `minWellOut = quote × (1 − slippageBps)`. The keeper then sends `drawdown(token, amount, minWellOut, route)`. If a token's quote reverts it logs the reason and tries the next one.
 
-> **$WELL on Pons.** $WELL trades in a Uniswap v4 pool paired with **native ETH** behind the **Pons launchpad hook**. The swap adapter allows that hook and the ETH hop, and the deploy script registers the ETH/USDG leg, but the $WELL/ETH pool itself only exists once $WELL graduates on Pons. Until it is registered (`contracts/scripts/register-well-pool.js`), the quote for the default route `… → ETH → WELL` reverts (`InvalidRoute()`), and the keeper logs `quote failed, skipping this token` on each cycle and carries on; nothing is sent. Once the pool is registered, drawdowns start on the next cycle without keeper changes. Pons pools are small at graduation, so keep `DrawdownRetire.maxInputPerRun` modest: on a fork, a 500 USDG buy moved a fresh Pons pool ~23% off spot.
+> **$WELL pool.** $WELL trades in a Uniswap v4 pool paired with **native ETH** (`wellPool` in `contracts/config/ink.json`). The deploy script registers the ETH/USDG leg; the $WELL/ETH pool is registered once it exists (`contracts/scripts/register-well-pool.js`). Until then the quote for the default route `… → ETH → WELL` reverts (`InvalidRoute()`), and the keeper logs `quote failed, skipping this token` on each cycle and carries on; nothing is sent. Once the pool is registered, drawdowns start on the next cycle without keeper changes. Keep `DrawdownRetire.maxInputPerRun` modest while the pools are small.
 
 ## Not automated
 

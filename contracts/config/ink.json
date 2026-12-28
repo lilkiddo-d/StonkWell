@@ -1,0 +1,87 @@
+{
+  "network": {
+    "name": "Ink",
+    "chainId": 57073,
+    "rpcUrl": "https://rpc-gel.inkonchain.com",
+    "explorer": "https://explorer.inkonchain.com"
+  },
+  "uniswap": {
+    "poolManager": "0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32",
+    "positionManager": "0x1b35d13a2E2528f192637F14B05f0Dc0e7dEB566",
+    "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    "defaultFee": 3000,
+    "defaultTickSpacing": 60,
+    "ethUsdgPool": {
+      "fee": 10000,
+      "tickSpacing": 200
+    }
+  },
+  "wellPool": {
+    "hook": null,
+    "fee": 3000,
+    "tickSpacing": 60
+  },
+  "chainlink": {
+    "sequencerUptimeFeed": "0xFB6acA74A4069b69C4383e8BE8f7D34e4aFeC3Fb",
+    "usdgUsdFeed": "0xdb3B1fa77CF2c9597f9d4871Bed1Df03D096fdf3",
+    "usdgMaxAge": 50400,
+    "equityMaxAge": 10800
+  },
+  "tokens": {
+    "usdg": {
+      "address": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",
+      "decimals": 6
+    }
+  },
+  "equityTokens": {
+    "NVDA": {
+      "name": "NVIDIA",
+      "address": "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5",
+      "chainlinkFeed": "0x2328B6602e93d07f69099a8b120846409B9D3047"
+    },
+    "SPY": {
+      "name": "SPDR S&P 500",
+      "address": "0xE7E553Cd128F0011777323A0b44a7b96EA1CB540",
+      "chainlinkFeed": "0x713e7F6f38779DC38a64B26862f2CfF1C10cADbf"
+    },
+    "QQQ": {
+      "name": "Invesco QQQ",
+      "address": "0x4C1AE29c159838fC1b224636E28E086EB69101f7",
+      "chainlinkFeed": "0x36E2BeFa7Ec599Bd30536c5F0f699818FDFE1Dd7"
+    }
+  },
+  "launch": {
+    "wells": [
+      "NVDA",
+      "SPY",
+      "QQQ"
+    ],
+    "creditLines": [
+      "SPY"
+    ],
+    "heldValueCapUsdg": 25000,
+    "creditLine": {
+      "supplyCapUsdg": 10000,
+      "borrowCapUsdg": 5000,
+      "risk": {
+        "ltvBps": 4000,
+        "liquidationThresholdBps": 5500,
+        "liquidationBonusBps": 600,
+        "closeFactorBps": 5000,
+        "maxCollateralShareBps": 3000,
+        "reserveFactorBps": 1000
+      },
+      "rates": {
+        "baseRatePerYear": "0.02",
+        "slope1PerYear": "0.06",
+        "slope2PerYear": "1.0",
+        "kinkUtilization": "0.8"
+      }
+    },
+    "wellTokenSupply": "1000000000",
+    "drawdownMinIntervalSeconds": 3600,
+    "drawdownMaxUsdgPerRun": 250,
+    "drawdownMaxEquityPerRun": "0.5",
+    "timelockDelaySeconds": 172800
+  }
+}

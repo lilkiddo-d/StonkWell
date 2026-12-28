@@ -1,13 +1,14 @@
 // Read-only launch checks. Sends nothing and never needs a private key.
 // Usage: node scripts/preflight.js
 // Env: ADMIN_MULTISIG, GUARDIAN_MULTISIG, KEEPER_ADDRESS, TREASURY_MULTISIG, WELL_TOKEN_ADDRESS (optional),
-//      DEPLOYER_ADDRESS (optional, for the gas balance check), ROBINHOOD_RPC_URL (optional).
+//      DEPLOYER_ADDRESS (optional, for the gas balance check), INK_RPC_URL (optional),
+//      ALLOW_NO_POOLS=1 (launch before the pools exist).
 // Exits 1 if any check fails, so a launch script can stop before deploying.
 const { ethers } = require("ethers");
-const config = require("../config/robinhood.json");
-const pools = require("../config/robinhood.pools.json");
+const config = require("../config/ink.json");
+const pools = require("../config/ink.pools.json");
 
-const RPC = process.env.ROBINHOOD_RPC_URL || config.network.rpcUrl;
+const RPC = process.env.INK_RPC_URL || config.network.rpcUrl;
 const MAX_POOL_DEVIATION_BPS = 200; // Well.maxPoolDeviationBps at deployment
 const MIN_DEPLOYER_ETH = ethers.parseEther(process.env.MIN_DEPLOYER_ETH || "0.01");
 const FEED_ABI = ["function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)", "function decimals() view returns (uint8)"];
@@ -37,7 +38,7 @@ async function main() {
 
   console.log("Network");
   const chainId = await withRetry(() => provider.send("eth_chainId", []));
-  if (BigInt(chainId) === BigInt(config.network.chainId)) ok(`chainId ${BigInt(chainId)} (Robinhood Chain)`);
+  if (BigInt(chainId) === BigInt(config.network.chainId)) ok(`chainId ${BigInt(chainId)} (Ink)`);
   else fail(`chainId ${BigInt(chainId)}, expected ${config.network.chainId}`);
 
   console.log("Roles");
@@ -52,7 +53,10 @@ async function main() {
     const code = await withRetry(() => provider.getCode(v));
     const isContract = code !== "0x";
     const wantsContract = name !== "KEEPER_ADDRESS";
-    if (wantsContract && !isContract) warn(`${name} ${roles[name]} is a plain wallet, not a multisig contract`);
+    // A Safe from another chain has no code here, so nobody could operate the timelock or the treasury.
+    const mustBeContract = name === "ADMIN_MULTISIG" || name === "TREASURY_MULTISIG";
+    if (mustBeContract && !isContract) fail(`${name} ${roles[name]} has no contract on ${config.network.name}: create the multisig on this chain first`);
+    else if (wantsContract && !isContract) warn(`${name} ${roles[name]} is a plain wallet, not a multisig contract`);
     else ok(`${name} ${roles[name]}${isContract ? " (contract)" : ""}`);
   }
   if (roles.ADMIN_MULTISIG && roles.ADMIN_MULTISIG === roles.GUARDIAN_MULTISIG) fail("admin and guardian must be different");
@@ -72,7 +76,7 @@ async function main() {
 
   console.log("$WELL");
   const w = process.env.WELL_TOKEN_ADDRESS;
-  if (!w) ok("no $WELL yet: deploying first; plug it in after the Pons launch with set-token.ps1");
+  if (!w) ok("no $WELL yet: deploying first; plug it in after the $WELL launch with set-token.ps1");
   else if (!ethers.isAddress(w)) fail("WELL_TOKEN_ADDRESS is not an address");
   else {
     const t = new ethers.Contract(w, ["function symbol() view returns (string)", "function decimals() view returns (uint8)", "function totalSupply() view returns (uint256)", "function burn(uint256)"], provider);
@@ -106,7 +110,9 @@ async function main() {
     const fresh = age <= BigInt(config.chainlink.equityMaxAge) && answer > 0n;
     const pool = p && p.pool;
     if (!pool || !pool.liquidity || BigInt(pool.liquidity) === 0n) {
-      fail(`${ticker}: no liquid hookless pool in config/robinhood.pools.json (run: node scripts/probe-pools.js)`);
+      const msg = `${ticker}: no liquid hookless pool in config/ink.pools.json (run: node scripts/probe-pools.js)`;
+      if (process.env.ALLOW_NO_POOLS === "1") warn(`${msg}. Deposits revert until a pool opens near the Chainlink price`);
+      else fail(msg);
       continue;
     }
     // Snapshot from the last probe-pools run (the launch script runs it just before this).

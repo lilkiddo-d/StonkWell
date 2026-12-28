@@ -25,7 +25,7 @@ contract MockERC20 is ERC20 {
     }
 }
 
-/// @dev Mirrors the Robinhood Stock Token corporate-action flag.
+/// @dev Mirrors the stock token `oraclePaused()` corporate-action flag.
 contract MockStockToken is MockERC20 {
     bool public oraclePaused;
 

@@ -1,9 +1,9 @@
-// Reads live Robinhood Chain state to find hookless Equity Token / USDG v4 pools and check oracle feeds.
+// Reads live Ink state to find hookless Equity Token / USDG v4 pools and check oracle feeds.
 // Usage: node scripts/probe-pools.js
 const { ethers } = require("ethers");
-const config = require("../config/robinhood.json");
+const config = require("../config/ink.json");
 
-const RPC = process.env.ROBINHOOD_RPC_URL || config.network.rpcUrl;
+const RPC = process.env.INK_RPC_URL || config.network.rpcUrl;
 const POOLS_SLOT = 6n;
 const FEE_TIERS = [
   [3000, 60],
@@ -70,7 +70,7 @@ async function main() {
     results[ticker] = { oracleUsd: oraclePrice, updatedAt: new Date(Number(updatedAt) * 1000).toISOString(), pool: best };
     console.log(ticker.padEnd(6), "oracle", oraclePrice.toFixed(2), "pool", best ? `${best.fee}/${best.tickSpacing} spot ${best.spotUsdg} off ${best.offBps}bps L=${best.liquidity}` : "none");
   }
-  require("fs").writeFileSync(require("path").join(__dirname, "../config/robinhood.pools.json"), JSON.stringify(results, null, 2));
+  require("fs").writeFileSync(require("path").join(__dirname, "../config/ink.pools.json"), JSON.stringify(results, null, 2));
 }
 
 main().catch((e) => {

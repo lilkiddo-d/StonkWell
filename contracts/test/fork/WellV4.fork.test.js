@@ -1,32 +1,51 @@
-// Mainnet-fork test of the full Well lifecycle on the live Uniswap v4 META / USDG pool.
+// Mainnet-fork test of the full Well lifecycle on Ink's Uniswap v4, tokens and Chainlink feeds. Ink has no Equity
+// Token / USDG pool yet, so the test creates one at the oracle price and seeds it from an outside LP.
 // Run with: FORK=1 npx hardhat test
 const { expect } = require("chai");
 const { ethers, network } = require("hardhat");
-const config = require("../../config/robinhood.json");
+const config = require("../../config/ink.json");
 
-const USDG_WHALE = "0x4B431ec432CC11ebd4E460D8eC12057F07b2FFf6";
-const TICKER = "META";
+const TICKER = process.env.FORK_TICKER || "NVDA";
 const usdgAmt = (n) => ethers.parseUnits(String(n), 6);
 
-describe(`Well on a Robinhood Chain fork (${TICKER}/USDG)`, function () {
-  let admin, guardian, keeper, alice, trader;
+// Writes an ERC-20 balance straight into the fork's storage, trying slot 101 (the wrapped xStocks), then the usual low slots.
+async function setBalance(token, holder, amount) {
+  const address = await token.getAddress();
+  const coder = ethers.AbiCoder.defaultAbiCoder();
+  for (const base of [101, ...Array(60).keys()]) {
+    const slot = ethers.keccak256(coder.encode(["address", "uint256"], [holder, base]));
+    const before = await ethers.provider.getStorage(address, slot);
+    await network.provider.send("hardhat_setStorageAt", [address, slot, ethers.toBeHex(amount, 32)]);
+    if ((await token.balanceOf(holder)) === amount) return;
+    await network.provider.send("hardhat_setStorageAt", [address, slot, before]);
+  }
+  throw new Error(`No balance slot found for ${address}`);
+}
+
+const sqrt = (n) => {
+  let x = n, y = (n + 1n) / 2n;
+  while (y < x) [x, y] = [y, (y + n / y) / 2n];
+  return x;
+};
+
+describe(`Well on an Ink fork (${TICKER}/USDG)`, function () {
+  let admin, guardian, keeper, alice, trader, lp;
   let usdg, equity, oracle, swap, position, well, feeRouter, key;
 
   before(async function () {
-    [admin, guardian, keeper, alice, trader] = await ethers.getSigners();
+    [admin, guardian, keeper, alice, trader, lp] = await ethers.getSigners();
     const t = config.equityTokens[TICKER];
     usdg = await ethers.getContractAt("IERC20", config.tokens.usdg.address);
     equity = await ethers.getContractAt("IERC20", t.address);
 
-    await network.provider.request({ method: "hardhat_impersonateAccount", params: [USDG_WHALE] });
-    await network.provider.send("hardhat_setBalance", [USDG_WHALE, "0x56BC75E2D63100000"]);
-    const whale = await ethers.getSigner(USDG_WHALE);
-    await usdg.connect(whale).transfer(alice, usdgAmt(20_000));
-    await usdg.connect(whale).transfer(trader, usdgAmt(200_000));
+    // Hardhat only runs calls on blocks of its own, so mine one on top of the fork first.
+    await network.provider.send("hardhat_mine");
+    await setBalance(usdg, alice.address, usdgAmt(20_000));
+    await setBalance(usdg, trader.address, usdgAmt(200_000));
 
     oracle = await ethers.deployContract("WellOracle", [
       admin.address,
-      ethers.ZeroAddress,
+      config.chainlink.sequencerUptimeFeed,
       config.chainlink.usdgUsdFeed,
       config.chainlink.usdgMaxAge,
       6,
@@ -72,15 +91,40 @@ describe(`Well on a Robinhood Chain fork (${TICKER}/USDG)`, function () {
       `w${TICKER}`,
     ]);
     await position.bind(well);
+
+    // The pool: opened at the oracle price, with $500k a side from an outside LP across a wide range.
+    const price = await oracle.usdgValue(equity, ethers.parseEther("1"));
+    const [a0, a1] = c0 === t.address ? [ethers.parseEther("1"), price] : [price, ethers.parseEther("1")];
+    const pm = new ethers.Contract(
+      config.uniswap.poolManager,
+      ["function initialize((address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks) key, uint160 sqrtPriceX96) returns (int24)"],
+      admin
+    );
+    await pm.initialize(key, sqrt((a1 << 192n) / a0));
+    const lpPosition = await ethers.deployContract("WellPositionV4", [
+      config.uniswap.poolManager,
+      config.uniswap.positionManager,
+      config.uniswap.permit2,
+      oracle,
+      key,
+      t.address,
+      config.tokens.usdg.address,
+    ]);
+    await lpPosition.bind(lp);
+    await setBalance(usdg, await lpPosition.getAddress(), usdgAmt(500_000));
+    await setBalance(equity, await lpPosition.getAddress(), (usdgAmt(500_000) * ethers.parseEther("1")) / price);
+    const mid = Math.floor(Number((await lpPosition.slot0())[1]) / 60) * 60;
+    await lpPosition.connect(lp).enter(mid - 6000, mid + 6000);
   });
 
-  it("prices META from Chainlink and sees a live pool", async function () {
+  it(`prices ${TICKER} from Chainlink and sees the pool`, async function () {
     expect(await well.priceFresh()).to.equal(true);
     const unit = ethers.parseEther("1");
     const fair = await oracle.usdgValue(equity, unit);
     const spot = await position.spotUsdgValue(unit);
     console.log(`      oracle ${ethers.formatUnits(fair, 6)} USDG, pool ${ethers.formatUnits(spot, 6)} USDG`);
     expect(fair).to.be.gt(0);
+    expect(spot).to.be.closeTo(fair, fair / 1000n);
   });
 
   it("sinks USDG and opens a concentrated range around the current tick", async function () {
@@ -111,12 +155,12 @@ describe(`Well on a Robinhood Chain fork (${TICKER}/USDG)`, function () {
     await well.harvest();
     const grossU = await well.grossUsdgFees();
     const grossE = await well.grossEquityFees();
-    console.log(`      gross fees: ${ethers.formatUnits(grossU, 6)} USDG + ${ethers.formatEther(grossE)} META`);
+    console.log(`      gross fees: ${ethers.formatUnits(grossU, 6)} USDG + ${ethers.formatEther(grossE)} ${TICKER}`);
     expect(grossU + grossE).to.be.gt(0);
     expect(await usdg.balanceOf(feeRouter)).to.equal((grossU * 3000n) / 10000n);
   });
 
-  it("redeems in kind and exits to USDG through the live pool", async function () {
+  it("redeems in kind and exits to USDG through the pool", async function () {
     const shares = await well.balanceOf(alice);
     const e0 = await equity.balanceOf(alice);
     const u0 = await usdg.balanceOf(alice);

@@ -1,6 +1,6 @@
 # STONKWELL
 
-Managed, oracle-guarded liquidity for Equity Tokens on Robinhood Chain. You sink USDG into a **Well**, and the Well runs concentrated Equity Token / USDG liquidity on Uniswap v4. 70% of fees compound for Well holders; the other 30% is spent on **drawdown and retire** of $WELL. Well shares can back **Credit Lines** on the Borrow Desk.
+Managed, oracle-guarded liquidity for Equity Tokens on Ink. You sink USDG into a **Well**, and the Well runs concentrated Equity Token / USDG liquidity on Uniswap v4. 70% of fees compound for Well holders; the other 30% is spent on **drawdown and retire** of $WELL. Well shares can back **Credit Lines** on the Borrow Desk.
 
 - [`docs/OVERVIEW.md`](docs/OVERVIEW.md): full project write-up (what it is, how it works, economics, safety, status, roadmap)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): one-page, contract-by-contract mapping from TickerSpring to Stonkwell
@@ -15,12 +15,11 @@ contracts/   Hardhat project (Solidity 0.8.26, OpenZeppelin 5.1, Uniswap v4 MIT 
   src/v4/              WellPositionV4 (PositionManager + Permit2), V4SwapAdapter (PoolManager unlock swaps)
   src/programs/        BasketProgram
   test/unit/           33 unit tests on mocks
-  test/fork/           5 tests against the live META/USDG v4 pool on a Robinhood Chain fork
-  scripts/deploy.js    Deploys everything (mocks locally, real addresses on chain 4663)
-  scripts/probe-pools.js  Reads live v4 pools versus Chainlink and writes config/robinhood.pools.json
-  config/              Chain addresses (USDG, 18 Equity Tokens, Chainlink feeds, Uniswap v4) and launch parameters
+  test/fork/           5 tests on an Ink fork: live v4, tokens and feeds, with a pool the test creates
+  scripts/deploy.js    Deploys everything (mocks locally, real addresses on chain 57073)
+  scripts/probe-pools.js  Reads live v4 pools versus Chainlink and writes config/ink.pools.json
+  config/              Chain addresses (USDG, 3 Equity Tokens, Chainlink feeds, Uniswap v4) and launch parameters
 app/         Next.js 14 + wagmi/viem interface: Home, Wells, Well detail, Borrow Desk, Programs, Docs
-research/    Raw TickerSpring on-chain data used for the review
 ```
 
 ## Contracts
@@ -33,7 +32,7 @@ $env:FORK="1"; npx hardhat test           # mainnet-fork tests (PowerShell; use 
 npm run export-abis                       # refresh app/src/generated
 ```
 
-The fork tests use `https://rpc.mainnet.chain.robinhood.com` by default. Set `ROBINHOOD_RPC_URL` for a private endpoint, and `FORK_BLOCK` to pin a block.
+The fork tests use `https://rpc-gel.inkonchain.com` by default. Set `INK_RPC_URL` for a private endpoint, and `FORK_BLOCK` to pin a block.
 
 ### Deploying
 
@@ -49,7 +48,7 @@ npm run export-abis
 $env:FORK="1"; $env:DEPLOY_LIVE="1"; npx hardhat run scripts/deploy.js
 ```
 
-**Robinhood Chain** (after the audit):
+**Ink** (after the audit):
 ```bash
 # set in the shell environment
 DEPLOYER_PRIVATE_KEY=...
@@ -58,7 +57,7 @@ GUARDIAN_MULTISIG=0x...   # must differ from admin
 KEEPER_ADDRESS=0x...
 TREASURY_MULTISIG=0x...   # receives the fixed $WELL supply
 WELL_TOKEN_ADDRESS=0x...  # optional: use an already-deployed $WELL (18 decimals, must support burn(uint256))
-npm run deploy:robinhood
+npm run deploy:ink
 npm run export-abis
 ```
 
@@ -69,17 +68,17 @@ After deploying, schedule `acceptOwnership()` through the timelock for the contr
 ```bash
 cd app
 npm install
-npm run dev                                   # Robinhood Chain only
+npm run dev                                   # Ink only
 $env:NEXT_PUBLIC_ENABLE_LOCAL="1"; npm run dev  # also shows the local Hardhat deployment
 npm run build
 ```
 
-The app reads addresses from `app/src/generated/deployments.ts`. Before a deployment is exported, it shows "not live yet" states. Set `NEXT_PUBLIC_ROBINHOOD_RPC_URL` to use a private RPC. The "Trade $WELL on Pons" button links to the token's Pons page automatically; `NEXT_PUBLIC_WELL_TRADE_URL` overrides it.
+The app reads addresses from `app/src/generated/deployments.ts`. Before a deployment is exported, it shows "not live yet" states. Set `NEXT_PUBLIC_INK_RPC_URL` to use a private RPC. The "Trade $WELL on Uniswap" button links to the token's Uniswap page automatically; `NEXT_PUBLIC_WELL_TRADE_URL` overrides it.
 
-## Launch parameters (`contracts/config/robinhood.json`)
+## Launch parameters (`contracts/config/ink.json`)
 
-- **Wells:** TSLA, NVDA, AAPL, PLTR and META, each with a $25,000 Held Value cap and a 30% protocol share.
-- **META Credit Line:** 40% LTV, 55% liquidation threshold, 6% bonus, 50% close factor, 30% concentration cap, 10% reserve factor.
+- **Wells:** NVDA, SPY and QQQ, each with a $25,000 Held Value cap and a 30% protocol share.
+- **SPY Credit Line:** 40% LTV, 55% liquidation threshold, 6% bonus, 50% close factor, 30% concentration cap, 10% reserve factor.
 - **Basket Program:** deployed closed (cap 0).
 - **Timelock:** 48 hours. The FeeRouter destination change has its own 48-hour delay.
 

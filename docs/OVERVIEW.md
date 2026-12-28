@@ -2,19 +2,19 @@
 
 ## In one paragraph
 
-Stonkwell is a DeFi protocol on **Robinhood Chain** that turns tokenized stocks into a yield product. A user deposits USDG, a dollar stablecoin, into a **Well**. There is one Well per stock, for example the META Well or the TSLA Well. The Well puts the USDG to work as liquidity in that stock's Uniswap v4 market (Equity Token / USDG) and earns fees from every trade. **70%** of those fees compound back into the Well for its holders. The other **30%** is automatically spent buying the protocol's token, **$WELL**, which is then burned. Well shares can also be pledged on the **Borrow Desk** to borrow USDG. Every price the protocol relies on comes from Chainlink, is checked for freshness, and is never taken from the trading pool.
+Stonkwell is a DeFi protocol on **Ink** that turns tokenized stocks into a yield product. A user deposits USDG, a dollar stablecoin, into a **Well**. There is one Well per stock, for example the NVDA Well or the SPY Well. The Well puts the USDG to work as liquidity in that stock's Uniswap v4 market (Equity Token / USDG) and earns fees from every trade. **70%** of those fees compound back into the Well for its holders. The other **30%** is automatically spent buying the protocol's token, **$WELL**, which is then burned. Well shares can also be pledged on the **Borrow Desk** to borrow USDG. Every price the protocol relies on comes from Chainlink, is checked for freshness, and is never taken from the trading pool.
 
 ---
 
 ## 1. The problem it solves
 
-Robinhood Chain hosts **Equity Tokens**: on-chain tokens that track the prices of US stocks and ETFs such as TSLA, NVDA, AAPL and META. People trade them against USDG on Uniswap, and those trades pay fees to whoever provides liquidity.
+Ink hosts **Equity Tokens**: on-chain tokens that track the prices of US stocks and ETFs such as NVDA, SPY and QQQ. People trade them against USDG on Uniswap, and those trades pay fees to whoever provides liquidity.
 
 Earning those fees yourself is hard:
 
 - **Concentrated liquidity needs active management.** On Uniswap v4 you choose a price range. If the stock moves out of that range, you stop earning, and your position drifts entirely into one asset.
 - **Stock markets close, but chains don't.** Chainlink stock prices pause at night, over weekends and on holidays, while the pool keeps trading. A naive strategy can be exploited in that gap.
-- **Many pools are traps.** Robinhood Chain has pools with custom hooks or extreme fees that quietly drain anyone who routes through them.
+- **Many pools are traps.** Uniswap v4 has pools with custom hooks or extreme fees that quietly drain anyone who routes through them.
 - **The liquidity just sits there.** A raw LP position is hard to borrow against.
 
 Stonkwell packages all of this into a single deposit: **sink USDG, hold a share, earn fees, exit whenever you want.**
@@ -25,7 +25,7 @@ Stonkwell packages all of this into a single deposit: **sink USDG, hold a share,
 
 | Step | What happens |
 |---|---|
-| **Sink** | Deposit USDG into, say, the META Well. You receive Well shares that represent your portion of the Well's **Held Value**. |
+| **Sink** | Deposit USDG into, say, the NVDA Well. You receive Well shares that represent your portion of the Well's **Held Value**. |
 | **The Well works** | A keeper places the Well's funds in a concentrated range around the Chainlink price and moves the range when the price moves. |
 | **Fees compound** | Trading fees are collected on every deposit, exit and rebalance. 70% stays in the Well, so each share is worth more over time. |
 | **Borrow (optional)** | Pledge your Well shares on the Borrow Desk and draw a USDG **Credit Line** against them. |
@@ -36,7 +36,7 @@ Stonkwell packages all of this into a single deposit: **sink USDG, hold a share,
 | Stonkwell term | Meaning |
 |---|---|
 | Well (for example "AMD Well") | A managed liquidity vault for one Equity Token / USDG pair |
-| Equity Token | A tokenized stock on Robinhood Chain (legally a debt security, not a share) |
+| Equity Token | A wrapped xStock on Ink (wNVDAx, wSPYx, wQQQx) |
 | Sinking into a Well | Depositing USDG |
 | Held Value | The total value a Well holds, at the Chainlink price |
 | Yield Rate | Recent fee income, annualized. Historical, not a forecast |
@@ -151,7 +151,7 @@ Stonkwell was designed after a review of TickerSpring, an existing product on th
 
 ## 7. Technology
 
-- **Chain:** Robinhood Chain mainnet (chainId 4663)
+- **Chain:** Ink mainnet (chainId 57073)
 - **Contracts:** Solidity 0.8.26, OpenZeppelin 5.1, Uniswap v4 (MIT-licensed parts only), Chainlink price feeds
 - **Tooling:** Hardhat, with tests on mocks and on a live mainnet fork
 - **Frontend:** Next.js 14, wagmi and viem. Pages: Home, Wells, each Well's page, Borrow Desk, Programs and Docs
@@ -161,14 +161,14 @@ Stonkwell was designed after a review of TickerSpring, an existing product on th
 
 | Item | Setting |
 |---|---|
-| Launch Wells | TSLA, NVDA, AAPL, PLTR, META |
+| Launch Wells | NVDA, SPY, QQQ |
 | Held Value cap per Well | $25,000 |
-| First Credit Line | META |
+| First Credit Line | SPY |
 | Basket Program | Deployed closed |
 | Timelock delay | 48 hours |
-| Excluded for now | CRCL (empty pool), MSTR (broken pool) |
+| Blocker | No Equity Token / USDG pool existed on Ink on 2026-12-28 |
 
-The remaining Equity Tokens (AMD, AMZN, MSFT, GOOGL and others) are listed in the app as later Wells. Each opens once its pool has enough depth and tracks its Chainlink price closely.
+Ink has Chainlink feeds for these three only. Each Well opens once its pool has enough depth and tracks its Chainlink price closely.
 
 ---
 
@@ -178,7 +178,7 @@ The remaining Equity Tokens (AMD, AMZN, MSFT, GOOGL and others) are listed in th
 |---|---|
 | Smart contracts | ✅ Written |
 | Unit tests | ✅ 33 passing |
-| Mainnet-fork tests on the live Uniswap v4 META/USDG pool | ✅ 5 passing: deposit, rebalance, trading fees, 70/30 harvest, USDG and in-kind exits |
+| Mainnet-fork tests on Ink's live Uniswap v4, tokens and feeds, with a pool created by the test | ✅ 5 passing: deposit, rebalance, trading fees, 70/30 harvest, USDG and in-kind exits |
 | Deploy script | ✅ Dry-run against a mainnet fork with real addresses |
 | Web app | ✅ Builds; running locally against a seeded demo chain |
 | Docs | ✅ Architecture, risk review, README, this overview |
@@ -191,7 +191,7 @@ The remaining Equity Tokens (AMD, AMZN, MSFT, GOOGL and others) are listed in th
 
 1. **Audit.** Get an independent security audit of Well, WellPositionV4, V4SwapAdapter, WellOracle and BorrowDesk.
 2. **Governance setup.** Create the admin multisig and the guardian multisig (different signers), plus a keeper wallet.
-3. **Deploy.** Run the deploy script on Robinhood Chain, then have the timelock accept ownership of the oracle, registry and swap adapter.
+3. **Deploy.** Run the deploy script on Ink, then have the timelock accept ownership of the oracle, registry and swap adapter.
 4. **Seed and open.** Seed each launch Well and open it at a $25k cap.
 5. **Activate the burn.** Create a $WELL/USDG pool and register it, so drawdowns can start retiring $WELL.
 6. **Harden.** Add Chainlink's sequencer-uptime check once a feed is published for the chain.
@@ -207,14 +207,14 @@ The remaining Equity Tokens (AMD, AMZN, MSFT, GOOGL and others) are listed in th
 
 ## 10. Key risks, stated plainly
 
-- **Equity Tokens are not shares.** They are tokenized debt securities issued by Robinhood Assets (Jersey) Limited. Holders are exposed to the issuer and get no shareholder rights.
+- **Equity Tokens are not shares.** They are tokenized securities issued by the xStocks issuer. Holders are exposed to the issuer and get no shareholder rights.
 - **Not principal-protected.** Well shares can lose value through stock price moves (impermanent loss), swap costs, or contract failure.
 - **Weekend gaps.** Prices can jump when markets reopen, which can trigger liquidations on Credit Lines.
 - **Smart-contract risk.** Tests and audits reduce risk but don't remove it.
-- **Dependencies.** Chainlink, Uniswap v4, USDG, the Equity Token contracts and the Robinhood Chain sequencer are all third parties.
+- **Dependencies.** Chainlink, Uniswap v4, USDG, the Equity Token contracts and the Ink sequencer are all third parties.
 
 Full details: [`RISK_REVIEW.md`](RISK_REVIEW.md).
 
 ---
 
-*Stonkwell is independent software and is not affiliated with Robinhood, Robinhood Assets (Jersey) Limited, Paxos, Uniswap Labs, Chainlink Labs, or any company whose stock an Equity Token tracks. Nothing here is investment advice.*
+*Stonkwell is independent software and is not affiliated with Ink, the xStocks issuer, Paxos, Uniswap Labs, Chainlink Labs, or any company whose stock an Equity Token tracks. Nothing here is investment advice.*

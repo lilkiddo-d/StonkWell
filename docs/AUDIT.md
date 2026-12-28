@@ -1,5 +1,7 @@
 # Stonkwell: audit-readiness package
 
+> **Historical.** Written in September 2026 for the previous deployment on another chain. Addresses, pools, feeds and the launchpad hook below do not apply to Ink; the current ones are in `contracts/config/ink.json`. This needs a fresh review before an Ink launch.
+
 Audit brief for security firms and contest platforms. All statements are from the code on `main` as of 2026-09-28; the final audit commit hash is provided at kickoff. File paths are relative to the repository root.
 
 ---
@@ -59,7 +61,7 @@ The V4SwapAdapter hook allowlist and native-ETH hop (section 3) are implemented 
 - `contracts/src/mocks/` (test doubles)
 - `contracts/scripts/` (`deploy.js`, `probe-pools.js`, `export-abis.js`). We still welcome review of the deployment ordering described in section 8.
 - `contracts/test/`
-- `app/` (Next.js front end), `research/` (raw data), `keeper/` (off-chain keeper bot, in progress)
+- `app/` (Next.js front end), `keeper/` (off-chain keeper bot, in progress)
 - Third-party contracts: Uniswap v4, Permit2, Chainlink, USDG, Equity Tokens, the Pons $WELL token and the Pons hook. The **interaction** with the Pons hook is in scope (section 3).
 
 ---

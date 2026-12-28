@@ -125,7 +125,7 @@ export function YourHoldings() {
       <div className="strip three">
         <Stat label="Net position" value={fmtUsdg(netValue)} hint={loaded && !priced ? "unavailable while prices are stale" : "Wells + lent − debt"} />
         <Stat label="Credit Line debt" value={fmtUsdg(totalDebt)} hint={totalDebt ? "repay any time" : "no open debt"} />
-        <Stat label="$WELL balance" value={wellPending ? "—" : fmtAmount(wellBalance, wellDecimals, 2)} hint={wellPending ? "launching soon on Pons" : supplyPct} />
+        <Stat label="$WELL balance" value={wellPending ? "—" : fmtAmount(wellBalance, wellDecimals, 2)} hint={wellPending ? "launching soon" : supplyPct} />
       </div>
 
       <div className="card">

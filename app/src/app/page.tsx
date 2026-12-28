@@ -31,7 +31,7 @@ export default function Home() {
       <section className="hero">
         <Ripple />
         <div>
-          <div className="eyebrow">Robinhood Chain · Uniswap v4</div>
+          <div className="eyebrow">Ink · Uniswap v4</div>
           <h1>
             Stocks trade all night.
             <br />
