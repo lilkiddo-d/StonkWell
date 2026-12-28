@@ -1,0 +1,48 @@
+{
+  "network": "ink",
+  "chainId": 57073,
+  "roles": {
+    "admin": "0x96F4D1C4b58981e624c3Cf537E812E723ed0746e",
+    "guardian": "0xa79e351a26284E7CCEdC2C1B51ec463122a2eAb7",
+    "keeper": "0x65d442d885cbdca655692Fa420b641cE99F19a5C",
+    "treasury": "0x96F4D1C4b58981e624c3Cf537E812E723ed0746e"
+  },
+  "wells": {
+    "NVDA": {
+      "well": "0xaaf7CedB498313aAfa58dF5Ee2c8FF9973AFA912",
+      "position": "0x1c02E3D94039c512650f48Fa03Ab2C04ae707653",
+      "equityToken": "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5",
+      "name": "NVIDIA"
+    },
+    "SPY": {
+      "well": "0xd4256df431b9929Cb4Dc2E42DB38328B5a0a0c3e",
+      "position": "0x495cD5937ea69c4436ac3994E36750Fe8c8ae2a0",
+      "equityToken": "0xE7E553Cd128F0011777323A0b44a7b96EA1CB540",
+      "name": "SPDR S&P 500"
+    },
+    "QQQ": {
+      "well": "0xBC9a0A23d73D0c5716D87bDd738f577Ea394e35f",
+      "position": "0xE935893EE9DB502c717166F5995af8dcF1b06E47",
+      "equityToken": "0x4C1AE29c159838fC1b224636E28E086EB69101f7",
+      "name": "Invesco QQQ"
+    }
+  },
+  "creditLines": {
+    "SPY": "0x242f8efD5C4531eb5abCEa754DED0dBaAE44478e"
+  },
+  "timelock": "0x81BF8c7Cda27dC0dF709dd12300ebB083061eC11",
+  "usdg": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",
+  "wellToken": null,
+  "wellTokenSetter": "0x96F4D1C4b58981e624c3Cf537E812E723ed0746e",
+  "oracle": "0x29279dBC9Eb9354C4f898a6D0053C1Bc8db894cc",
+  "swapAdapter": "0xd5E1a19ABA59926419961D2AE8d6758cD337fF6B",
+  "drawdownRetire": "0x710c2Eb2C130ab92C6Fc5f336E01Bb3eAe8a7fF1",
+  "feeRouter": "0x9e5c9e5A6f56c100dC1c3E5a37608f1186489c72",
+  "registry": "0xf377d33B07bE4Ca59aF6Bb5B5D902615b3FBd19C",
+  "basketProgram": "0x873819EEEd7849C9e300Ce391615d4357307656C",
+  "pendingTimelockAcceptances": [
+    "0x29279dBC9Eb9354C4f898a6D0053C1Bc8db894cc",
+    "0xf377d33B07bE4Ca59aF6Bb5B5D902615b3FBd19C",
+    "0xd5E1a19ABA59926419961D2AE8d6758cD337fF6B"
+  ]
+}

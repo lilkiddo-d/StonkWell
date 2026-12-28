@@ -1,17 +1,17 @@
 {
   "NVDA": {
-    "oracleUsd": 140.802517,
-    "updatedAt": "2026-12-28T20:41:50.000Z",
+    "oracleUsd": 140.84223142,
+    "updatedAt": "2026-12-28T20:48:50.000Z",
     "pool": null
   },
   "SPY": {
-    "oracleUsd": 746.26716576,
-    "updatedAt": "2026-12-28T20:24:14.000Z",
+    "oracleUsd": 745.49469518,
+    "updatedAt": "2026-12-28T20:45:45.000Z",
     "pool": null
   },
   "QQQ": {
-    "oracleUsd": 681.47645986,
-    "updatedAt": "2026-12-28T20:12:06.000Z",
+    "oracleUsd": 680.67070649,
+    "updatedAt": "2026-12-28T20:46:06.000Z",
     "pool": null
   }
 }
