@@ -9,7 +9,7 @@ These steps are for Ink (chain ID 57073).
 | You need | Notes |
 |---|---|
 | **$WELL (optional at deploy)** | Deploy first and launch $WELL afterwards (step 7), so snipers get no window while the site is not live. Or launch it first and put its address in `launch.env`. Either way it needs 18 decimals and a working `burn()`. |
-| **Admin multisig** | A Safe (safe.global) **created on Ink**. A Safe from another chain does not exist here, and the preflight rejects it. Controls settings through the 48h timelock. |
+| **Admin multisig** | A Safe (safe.global) **created on Ink**. A Safe from another chain does not exist here, and the preflight rejects it. The deployer wallet is also accepted, but then one key controls everything. Controls settings through the 48h timelock. |
 | **Guardian multisig** | A *different* Safe, with different signers. Can pause in an emergency. |
 | **Keeper wallet** | A normal wallet with a little ETH for gas. Runs the keeper bot. |
 | **Treasury multisig** | Can be your team Safe, if it exists on Ink. |

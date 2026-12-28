@@ -53,9 +53,11 @@ async function main() {
     const code = await withRetry(() => provider.getCode(v));
     const isContract = code !== "0x";
     const wantsContract = name !== "KEEPER_ADDRESS";
-    // A Safe from another chain has no code here, so nobody could operate the timelock or the treasury.
+    // A Safe from another chain has no code here, so nobody could operate the timelock or the treasury. The
+    // deployer wallet is fine: whoever launches holds its key.
     const mustBeContract = name === "ADMIN_MULTISIG" || name === "TREASURY_MULTISIG";
-    if (mustBeContract && !isContract) fail(`${name} ${roles[name]} has no contract on ${config.network.name}: create the multisig on this chain first`);
+    const isDeployer = roles[name].toLowerCase() === (process.env.DEPLOYER_ADDRESS || "").toLowerCase();
+    if (mustBeContract && !isContract && !isDeployer) fail(`${name} ${roles[name]} has no contract on ${config.network.name}: create the multisig on this chain first`);
     else if (wantsContract && !isContract) warn(`${name} ${roles[name]} is a plain wallet, not a multisig contract`);
     else ok(`${name} ${roles[name]}${isContract ? " (contract)" : ""}`);
   }

@@ -123,5 +123,6 @@ try {
   Write-Host "  2. Admin multisig: node contracts\scripts\timelock-accept.js  (schedule now, execute after 48h)."
   Write-Host "  3. Start the keeper bot (keeper\README.md) with the keeper wallet."
 } finally {
+  Set-Location $root
   Remove-Item env:DEPLOYER_PRIVATE_KEY -ErrorAction SilentlyContinue
 }
