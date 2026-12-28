@@ -58,6 +58,10 @@ try {
     Pop-Location
     if ($LASTEXITCODE -ne 0 -or -not $env:DEPLOYER_ADDRESS) { Stop-Launch "That doesn't look like a valid private key." }
     Write-Host "Deployer: $env:DEPLOYER_ADDRESS"
+    # ADMIN_MULTISIG=DEPLOYER (or TREASURY_MULTISIG) in launch.env means the wallet whose key was just pasted.
+    foreach ($name in "ADMIN_MULTISIG", "TREASURY_MULTISIG") {
+      if ((Get-Item "env:$name").Value -eq "DEPLOYER") { Set-Item -Path "env:$name" -Value $env:DEPLOYER_ADDRESS; Write-Host "${name}: the deployer wallet" }
+    }
   }
 
   # 3. Checks
