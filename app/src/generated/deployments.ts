@@ -53,48 +53,48 @@ export const deployments: Record<number, Deployment> = {
     "network": "ink",
     "chainId": 57073,
     "roles": {
-      "admin": "0x96F4D1C4b58981e624c3Cf537E812E723ed0746e",
+      "admin": "0xf208269A5aA099D9B847A38f14131ac51F392EA8",
       "guardian": "0xa79e351a26284E7CCEdC2C1B51ec463122a2eAb7",
       "keeper": "0x65d442d885cbdca655692Fa420b641cE99F19a5C",
-      "treasury": "0x96F4D1C4b58981e624c3Cf537E812E723ed0746e"
+      "treasury": "0xf208269A5aA099D9B847A38f14131ac51F392EA8"
     },
     "wells": {
       "NVDA": {
-        "well": "0xaaf7CedB498313aAfa58dF5Ee2c8FF9973AFA912",
-        "position": "0x1c02E3D94039c512650f48Fa03Ab2C04ae707653",
+        "well": "0x3cC8455ca27E49A87E63b4AB1fC198BE410C51b8",
+        "position": "0x4c57B14Ae908a70Fe51443642BC9D17420d797C5",
         "equityToken": "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5",
         "name": "NVIDIA"
       },
       "SPY": {
-        "well": "0xd4256df431b9929Cb4Dc2E42DB38328B5a0a0c3e",
-        "position": "0x495cD5937ea69c4436ac3994E36750Fe8c8ae2a0",
+        "well": "0x3e01F761Ed88faB2B83e57540a9fC505B968e4A8",
+        "position": "0x8Cf467c2edAD81D362a10a92861Cc4f5CaD64E4c",
         "equityToken": "0xE7E553Cd128F0011777323A0b44a7b96EA1CB540",
         "name": "SPDR S&P 500"
       },
       "QQQ": {
-        "well": "0xBC9a0A23d73D0c5716D87bDd738f577Ea394e35f",
-        "position": "0xE935893EE9DB502c717166F5995af8dcF1b06E47",
+        "well": "0x2d202eE33d617F7E8863e50619b40f896f84A21e",
+        "position": "0xdE0c4A640E31278c91FDA846bC168D3E9441B658",
         "equityToken": "0x4C1AE29c159838fC1b224636E28E086EB69101f7",
         "name": "Invesco QQQ"
       }
     },
     "creditLines": {
-      "SPY": "0x242f8efD5C4531eb5abCEa754DED0dBaAE44478e"
+      "SPY": "0x3ee359C2823d86D8A59610D750138425E238bBB6"
     },
-    "timelock": "0x81BF8c7Cda27dC0dF709dd12300ebB083061eC11",
+    "timelock": "0x38E6c911E0e2E3507a5f1Caa379123DFB3CA0A8C",
     "usdg": "0xe343167631d89B6Ffc58B88d6b7fB0228795491D",
     "wellToken": null,
-    "wellTokenSetter": "0x96F4D1C4b58981e624c3Cf537E812E723ed0746e",
-    "oracle": "0x29279dBC9Eb9354C4f898a6D0053C1Bc8db894cc",
-    "swapAdapter": "0xd5E1a19ABA59926419961D2AE8d6758cD337fF6B",
-    "drawdownRetire": "0x710c2Eb2C130ab92C6Fc5f336E01Bb3eAe8a7fF1",
-    "feeRouter": "0x9e5c9e5A6f56c100dC1c3E5a37608f1186489c72",
-    "registry": "0xf377d33B07bE4Ca59aF6Bb5B5D902615b3FBd19C",
-    "basketProgram": "0x873819EEEd7849C9e300Ce391615d4357307656C",
+    "wellTokenSetter": "0xf208269A5aA099D9B847A38f14131ac51F392EA8",
+    "oracle": "0x78b99609314fA769F4bf4E3DBe2aC4A062feFD1a",
+    "swapAdapter": "0x1C7bF5F2b74E0C9ea58aBa03e1FDE4bFabcfE9b9",
+    "drawdownRetire": "0x779fd3Ee382588Fe217ee8DCa616e7a41E15708b",
+    "feeRouter": "0xC7Bf480A6a6966B28857e0d8E3C780c126876Bc6",
+    "registry": "0xaE5930dBd208461fdC8467074d73F079D7A45612",
+    "basketProgram": "0x3eE374FcB7b4CF3f074761e8cf3fbE795e965345",
     "pendingTimelockAcceptances": [
-      "0x29279dBC9Eb9354C4f898a6D0053C1Bc8db894cc",
-      "0xf377d33B07bE4Ca59aF6Bb5B5D902615b3FBd19C",
-      "0xd5E1a19ABA59926419961D2AE8d6758cD337fF6B"
+      "0x78b99609314fA769F4bf4E3DBe2aC4A062feFD1a",
+      "0xaE5930dBd208461fdC8467074d73F079D7A45612",
+      "0x1C7bF5F2b74E0C9ea58aBa03e1FDE4bFabcfE9b9"
     ]
   }
 };
